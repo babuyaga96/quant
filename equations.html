@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SSC Formula Recall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="shared.js"></script>
+<script>
+
+/* Question bank from Ganga's quant formula notes.
+   Each entry: [question, correct, wrong1, wrong2, wrong3, {d: diagram id, n: note}]
+   Markup: [[top // bottom]] fraction, √{...} root with bar, ^{..} superscript, _{..} subscript. */
+const BANK = {
+alg: [
+['(a + b)³ = ?', 'a³ + b³ + 3ab(a + b)', 'a³ + b³ + 3ab(a − b)', 'a³ + b³ + ab(a + b)', 'a³ + b³ + 3(a + b)'],
+['(a − b)³ = ?', 'a³ − b³ − 3ab(a − b)', 'a³ − b³ + 3ab(a − b)', 'a³ + b³ − 3ab(a − b)', 'a³ − b³ − 3ab(a + b)'],
+['a³ + b³ = (a + b) × ?', 'a² − ab + b²', 'a² + ab + b²', 'a² + b²', 'a² − 2ab + b²'],
+['a³ + b³ = (a + b)[(a + b)² − ?]', '3ab', 'ab', '2ab', '4ab'],
+['a³ + b³ = (a + b)[(a − b)² + ?]', 'ab', '3ab', '2ab', '−ab'],
+['a³ − b³ = (a − b) × ?', 'a² + ab + b²', 'a² − ab + b²', 'a² + b²', 'a² + 2ab + b²'],
+['a³ − b³ = (a − b)[(a − b)² + ?]', '3ab', 'ab', '2ab', '−3ab'],
+['a³ − b³ = (a − b)[(a + b)² − ?]', 'ab', '3ab', '2ab', '4ab'],
+['(a + b + c)² = ?', 'a² + b² + c² + 2(ab + bc + ca)', 'a² + b² + c² + (ab + bc + ca)', 'a² + b² + c² + 2abc', 'a² + b² + c² − 2(ab + bc + ca)'],
+['(a + b − c)² = ?', 'a² + b² + c² + 2(ab − bc − ca)', 'a² + b² + c² + 2(ab + bc − ca)', 'a² + b² − c² + 2(ab − bc − ca)', 'a² + b² + c² − 2(ab − bc − ca)'],
+['(a − b − c)² = ?', 'a² + b² + c² − 2(ab − bc + ca)', 'a² + b² + c² − 2(ab + bc + ca)', 'a² + b² + c² + 2(ab − bc + ca)', 'a² − b² − c² − 2(ab − bc + ca)'],
+['(a + b + c)³ = a³ + b³ + c³ + ?', '3(a + b)(b + c)(c + a)', '3(a + b + c)(ab + bc + ca)', '6abc', '3abc(a + b + c)'],
+['(a + b + c)³ = a³ + b³ + c³ + 3[a²(b + c) + b²(c + a) + c²(a + b)] + ?', '6abc', '3abc', '2abc', '9abc'],
+['a² + b² + c² − (ab + bc + ca) = ?', '[[1 // 2]][(a − b)² + (b − c)² + (c − a)²]', '(a − b)² + (b − c)² + (c − a)²', '[[1 // 2]][(a + b)² + (b + c)² + (c + a)²]', '2[(a − b)² + (b − c)² + (c − a)²]'],
+['a, b, c are in AP with common difference d. a² + b² + c² − ab − bc − ca = ?', '3d²', 'd²', '2d²', '6d²'],
+['a³ + b³ + c³ − 3abc = (a + b + c) × ?', 'a² + b² + c² − ab − bc − ca', 'a² + b² + c² + ab + bc + ca', 'a² + b² + c² − abc', '(a + b + c)²'],
+['a³ + b³ + c³ − 3abc = (a + b + c)[(a + b + c)² − ?]', '3(ab + bc + ca)', '2(ab + bc + ca)', 'ab + bc + ca', '3abc'],
+['a³ + b³ + c³ − 3abc = [[1 // 2]](a + b + c)[ ? − (a + b + c)²]', '3(a² + b² + c²)', '2(a² + b² + c²)', 'a² + b² + c²', '3(ab + bc + ca)'],
+['a, b, c are in AP with common difference d. a³ + b³ + c³ − 3abc = ?', '9bd²', '3bd²', '9ad²', '6bd²'],
+['If a = b and c = a + 1, then a³ + b³ + c³ − 3abc = ?', 'a + b + c', '0', '3abc', '(a + b + c)²'],
+['If a + b + c = 0, then a³ + b³ + c³ = ?', '3abc', '0', 'abc', '−3abc'],
+['If a − b − c = 0, then a³ − b³ − c³ = ?', '3abc', '−3abc', '0', 'abc'],
+['If a³ + b³ + c³ − 3abc = 0, then', 'a + b + c = 0 or a = b = c', 'a + b + c = 0 only', 'a = b = c only', 'ab + bc + ca = 0'],
+['If [[A // x]] + [[x // A]] = 1, then x³ = ?', '(−A)³', 'A³', 'A²', '−A²'],
+['If [[A // x]] + [[x // A]] = −1, then x³ = ?', 'A³', '(−A)³', 'A²', '1'],
+['a⁴ + a²b² + b⁴ = ?', '(a² + ab + b²)(a² − ab + b²)', '(a² + b²)²', '(a² + ab + b²)²', '(a² + 2ab + b²)(a² − ab + b²)'],
+['a⁴ + b⁴ = ?', '(a² + √{2}ab + b²)(a² − √{2}ab + b²)', '(a² + ab + b²)(a² − ab + b²)', '(a² + 2ab + b²)(a² − 2ab + b²)', '(a² + b²)²'],
+['(a + b)² + (a − b)² = ?', '2(a² + b²)', '4ab', '2(a² − b²)', 'a² + b²'],
+['(a + b)² − (a − b)² = ?', '4ab', '2ab', '2(a² + b²)', '0'],
+['(a + b)³ + (a − b)³ = ?', '2a³ + 6ab²', '2b³ + 6a²b', '2a³ + 6a²b', '2a³ + 3ab²'],
+['(a + b)³ − (a − b)³ = ?', '2b³ + 6a²b', '2a³ + 6ab²', '2b³ + 6ab²', '2b³ + 3a²b'],
+['x⁴ + x² + 1 = ?', '(x² + x + 1)(x² − x + 1)', '(x² + 1)²', '(x² + x + 1)²', '(x² + x − 1)(x² − x + 1)'],
+['If x + [[1 // x]] = n, then x − [[1 // x]] = ?', '√{n² − 4}', '√{n² + 4}', 'n² − 2', '√{n² − 2}'],
+['If x + [[1 // x]] = n, then x² + [[1 // x²]] = ?', 'n² − 2', 'n² + 2', 'n²', 'n² − 4'],
+['If x + [[1 // x]] = n, then x³ + [[1 // x³]] = ?', 'n³ − 3n', 'n³ + 3n', 'n³ − 3', 'n³ − n'],
+['If x − [[1 // x]] = n, then x + [[1 // x]] = ?', '√{n² + 4}', '√{n² − 4}', 'n² + 2', '√{n² + 2}'],
+['If x − [[1 // x]] = n, then x² + [[1 // x²]] = ?', 'n² + 2', 'n² − 2', 'n²', 'n² + 4'],
+['If x − [[1 // x]] = n, then x³ − [[1 // x³]] = ?', 'n³ + 3n', 'n³ − 3n', 'n³ + 3', 'n³ + n'],
+['If x + [[1 // x]] = 1, then x³ = ?', '−1', '1', '0', '2'],
+['If x + [[1 // x]] = −1, then x³ = ?', '1', '−1', '0', '−2'],
+['If x + [[1 // x]] = √{3}, then x³ + [[1 // x³]] = ?', '0', '3√{3}', '√{3}', '2√{3}'],
+['If x + [[1 // x]] = √{3}, then x⁶ = ?', '−1', '1', '0', '27'],
+['ax² + bx + c with a > 0. Minimum value = ?', '[[4ac − b² // 4a]]', '[[b² − 4ac // 4a]]', '[[4ac − b² // 2a]]', '[[−b // 2a]]', {n: 'With a > 0 the maximum is ∞.'}],
+['ax² + bx + c with a < 0. Maximum value = ?', '[[4ac − b² // 4a]]', '[[b² − 4ac // 4a]]', '∞', '[[4ac + b² // 4a]]', {n: 'With a < 0 the minimum is −∞.'}],
+['[[1 // a]] + [[1 // b]] + [[1 // c]] = ?', '[[ab + bc + ca // abc]]', '[[a + b + c // abc]]', '[[3 // a + b + c]]', '[[ab + bc + ca // a + b + c]]'],
+['If [[1 // a]] + [[1 // b]] + [[1 // c]] = 0, then', 'ab + bc + ca = 0', 'a + b + c = 0', 'abc = 0', 'a² + b² + c² = 0'],
+['If [[1 // a]] + [[1 // b]] + [[1 // c]] = 0, then [[1 // a³]] + [[1 // b³]] + [[1 // c³]] = ?', '[[3 // abc]]', '0', '[[1 // abc]]', '3abc'],
+['Roots of ax² + bx + c = 0 are', '[[−b ± √{b² − 4ac} // 2a]]', '[[b ± √{b² − 4ac} // 2a]]', '[[−b ± √{b² + 4ac} // 2a]]', '[[−b ± √{b² − 4ac} // a]]'],
+['ax² + bx + c = 0 has equal roots when', 'b² − 4ac = 0', 'b² − 4ac > 0', 'b² + 4ac = 0', 'b² = ac'],
+['α, β are roots of ax² + bx + c = 0. α + β = ?', '[[−b // a]]', '[[b // a]]', '[[c // a]]', '[[−c // a]]'],
+['α, β are roots of ax² + bx + c = 0. αβ = ?', '[[c // a]]', '[[−c // a]]', '[[b // a]]', '[[a // c]]'],
+],
+
+trig: [
+['Arc length l of a circle of radius r for angle θ (in radians) = ?', 'rθ', 'r²θ', '[[1 // 2]]rθ', '[[θ // r]]'],
+['Radian measure = ?', '[[π // 180]] × degree', '[[180 // π]] × degree', 'π × degree', '[[degree // 360]]'],
+['Degree measure = ?', '[[180 // π]] × radian', '[[π // 180]] × radian', '180 × radian', '[[radian // π]]'],
+['1 radian ≈ ?', '57°17′45″ (≈ 57.3°)', '57°16′', '60°', '45°', {n: 'Your notes say 57°16′. 180°/π = 57.2958° = 57°17′45″.'}],
+['1° ≈ ? radian', '0.01745', '0.1745', '1.745', '0.0349', {n: 'π/180 = 0.017453… Your notes have 0.01746, which rounds the last digit up.'}],
+['If A + B = 90°, sin A = ?', 'cos B', 'sin B', 'sec B', 'cosec B'],
+['If A + B = 90°, cosec A = ?', 'sec B', 'cosec B', 'cos B', 'sin B'],
+['If A + B = 90°, tan A = ?', 'cot B', 'tan B', 'sec B', 'cos B'],
+['If A + B = 90°, sin A · sec B = ?', '1', '0', 'sin²A', 'tan A'],
+['If A + B = 90°, tan A · tan B = ?', '1', '0', 'tan²A', '−1'],
+['If A + B = 90°, sin²A + sin²B = ?', '1', '2', '0', '2sin²A'],
+['sec²A = ?', '1 + tan²A', '1 − tan²A', 'tan²A − 1', '1 + cot²A'],
+['cosec²A = ?', '1 + cot²A', '1 + tan²A', 'cot²A − 1', '1 − cot²A'],
+['sec A − tan A = ?', '[[1 // sec A + tan A]]', '[[1 // sec A − tan A]]', 'sec A + tan A', '[[1 // cosec A + cot A]]'],
+['cosec A − cot A = ?', '[[1 // cosec A + cot A]]', '[[1 // sec A + tan A]]', 'cosec A + cot A', '[[1 // cosec A − cot A]]'],
+['sin(−x) = ?', '−sin x', 'sin x', 'cos x', '−cos x'],
+['cos(−x) = ?', 'cos x', '−cos x', 'sin x', '−sin x'],
+['tan(−x) = ?', '−tan x', 'tan x', 'cot x', '−cot x'],
+['sec(−x) = ?', 'sec x', '−sec x', 'cosec x', '−cosec x'],
+['cot(−x) = ?', '−cot x', 'cot x', 'tan x', '−tan x'],
+['sin nπ = ? (n an integer)', '0', '1', '(−1)ⁿ', '−1'],
+['cos (2n + 1)[[π // 2]] = ? (n an integer)', '0', '1', '(−1)ⁿ', '−1'],
+['sin θ = ?', '2 sin[[θ // 2]] cos[[θ // 2]]', 'sin[[θ // 2]] cos[[θ // 2]]', '2 sin²[[θ // 2]]', 'cos²[[θ // 2]] − sin²[[θ // 2]]'],
+['2 sin²[[θ // 2]] = ?', '1 − cos θ', '1 + cos θ', '1 − sin θ', 'cos θ − 1'],
+['sin(A + B) = ?', 'sin A cos B + cos A sin B', 'sin A cos B − cos A sin B', 'cos A cos B + sin A sin B', 'sin A sin B + cos A cos B'],
+['sin(A − B) = ?', 'sin A cos B − cos A sin B', 'sin A cos B + cos A sin B', 'cos A sin B − sin A cos B', 'cos A cos B − sin A sin B'],
+['cos(A + B) = ?', 'cos A cos B − sin A sin B', 'cos A cos B + sin A sin B', 'sin A cos B + cos A sin B', 'sin A sin B − cos A cos B'],
+['cos(A − B) = ?', 'cos A cos B + sin A sin B', 'cos A cos B − sin A sin B', 'sin A cos B − cos A sin B', 'sin A sin B − cos A cos B'],
+['tan(A + B) = ?', '[[tan A + tan B // 1 − tan A tan B]]', '[[tan A + tan B // 1 + tan A tan B]]', '[[tan A − tan B // 1 − tan A tan B]]', '[[1 − tan A tan B // tan A + tan B]]'],
+['tan(A − B) = ?', '[[tan A − tan B // 1 + tan A tan B]]', '[[tan A − tan B // 1 − tan A tan B]]', '[[tan A + tan B // 1 + tan A tan B]]', '[[tan B − tan A // 1 + tan A tan B]]'],
+['sin 2x = 2 sin x cos x = ?', '[[2 tan x // 1 + tan²x]]', '[[2 tan x // 1 − tan²x]]', '[[1 − tan²x // 1 + tan²x]]', '[[tan x // 1 + tan²x]]'],
+['cos 2x = cos²x − sin²x = 1 − ?', '2 sin²x', '2 cos²x', 'sin²x', '2 sin x cos x'],
+['cos 2x = ?', '2 cos²x − 1', '1 − 2 cos²x', '2 cos²x + 1', 'cos²x + sin²x'],
+['cos 2x in terms of tan x = ?', '[[1 − tan²x // 1 + tan²x]]', '[[2 tan x // 1 + tan²x]]', '[[1 + tan²x // 1 − tan²x]]', '[[2 tan x // 1 − tan²x]]'],
+['tan 2x = ?', '[[2 tan x // 1 − tan²x]]', '[[2 tan x // 1 + tan²x]]', '[[tan x // 1 − tan²x]]', '[[1 − tan²x // 2 tan x]]'],
+['sin 3x = ?', '3 sin x − 4 sin³x', '4 sin³x − 3 sin x', '3 sin x + 4 sin³x', '3 cos x − 4 cos³x'],
+['cos 3x = ?', '4 cos³x − 3 cos x', '3 cos x − 4 cos³x', '4 cos³x + 3 cos x', '4 sin³x − 3 sin x'],
+['tan 3x = ?', '[[3 tan x − tan³x // 1 − 3 tan²x]]', '[[3 tan x + tan³x // 1 − 3 tan²x]]', '[[3 tan x − tan³x // 1 + 3 tan²x]]', '[[tan³x − 3 tan x // 1 − 3 tan²x]]'],
+['sin A + sin B = ?', '2 sin[[A + B // 2]] cos[[A − B // 2]]', '2 cos[[A + B // 2]] sin[[A − B // 2]]', '2 cos[[A + B // 2]] cos[[A − B // 2]]', '2 sin[[A + B // 2]] sin[[A − B // 2]]'],
+['sin A − sin B = ?', '2 cos[[A + B // 2]] sin[[A − B // 2]]', '2 sin[[A + B // 2]] cos[[A − B // 2]]', '−2 sin[[A + B // 2]] sin[[A − B // 2]]', '2 cos[[A + B // 2]] cos[[A − B // 2]]'],
+['cos A + cos B = ?', '2 cos[[A + B // 2]] cos[[A − B // 2]]', '2 sin[[A + B // 2]] cos[[A − B // 2]]', '−2 sin[[A + B // 2]] sin[[A − B // 2]]', '2 sin[[A + B // 2]] sin[[A − B // 2]]'],
+['cos A − cos B = ?', '−2 sin[[A + B // 2]] sin[[A − B // 2]]', '2 sin[[A + B // 2]] sin[[A − B // 2]]', '2 cos[[A + B // 2]] sin[[A − B // 2]]', '−2 cos[[A + B // 2]] cos[[A − B // 2]]'],
+['If a sin θ + b cos θ = c and b sin θ − a cos θ = d, then', 'a² + b² = c² + d²', 'a² − b² = c² − d²', 'a + b = c + d', 'a² + b² = c² − d²'],
+['If a sec θ + b tan θ = c and b sec θ + a tan θ = d, then', 'a² − b² = c² − d²', 'a² + b² = c² + d²', 'a² − b² = d² − c²', 'ab = cd'],
+['If a cosec θ + b cot θ = c and b cosec θ + a cot θ = d, then', 'a² − b² = c² − d²', 'a² + b² = c² + d²', 'a² − b² = d² − c²', 'a + b = c + d'],
+['sin(60° − θ) · sin θ · sin(60° + θ) = ?', '[[1 // 4]] sin 3θ', '[[1 // 4]] cos 3θ', 'sin 3θ', '[[1 // 2]] sin 3θ'],
+['cos(60° − θ) · cos θ · cos(60° + θ) = ?', '[[1 // 4]] cos 3θ', '[[1 // 4]] sin 3θ', 'cos 3θ', '[[1 // 2]] cos 3θ'],
+['tan(60° − θ) · tan θ · tan(60° + θ) = ?', 'tan 3θ', '[[1 // 4]] tan 3θ', '3 tan θ', 'cot 3θ'],
+['[[1 + sin θ // 1 − sin θ]] = ?', '(sec θ + tan θ)²', '(sec θ − tan θ)²', '(cosec θ + cot θ)²', 'sec θ + tan θ'],
+['[[1 − sin θ // 1 + sin θ]] = ?', '(sec θ − tan θ)²', '(sec θ + tan θ)²', '(cosec θ − cot θ)²', 'sec θ − tan θ'],
+['[[1 + cos θ // 1 − cos θ]] = ?', '(cosec θ + cot θ)²', '(cosec θ − cot θ)²', '(sec θ + tan θ)²', 'cosec θ + cot θ'],
+['[[1 − cos θ // 1 + cos θ]] = ?', '(cosec θ − cot θ)²', '(cosec θ + cot θ)²', '(sec θ − tan θ)²', 'cosec θ − cot θ'],
+['[[sin A // 1 − cos A]] = ?', 'cosec A + cot A', 'cosec A − cot A', 'sec A + tan A', '(cosec A + cot A)²'],
+['[[sin A // 1 + cos A]] = ?', 'cosec A − cot A', 'cosec A + cot A', 'sec A − tan A', '(cosec A − cot A)²'],
+['[[cos A // 1 − sin A]] = ?', 'sec A + tan A', 'sec A − tan A', 'cosec A + cot A', '(sec A + tan A)²'],
+['[[cos A // 1 + sin A]] = ?', 'sec A − tan A', 'sec A + tan A', 'cosec A − cot A', '(sec A − tan A)²'],
+['Maximum of a sin θ + b cos θ = ?', '√{a² + b²}', 'a + b', 'a² + b²', '√{a² − b²}'],
+['Minimum of a sin θ + b cos θ = ?', '−√{a² + b²}', '−(a + b)', '0', '−√{a² − b²}'],
+['sin^{2n}θ + cos^{2n}θ (n ≥ 1) is maximum at θ = ?', '0° or 90°', '45°', '30°', '60°'],
+['sin^{2n}θ + cos^{2n}θ (n ≥ 1) is minimum at θ = ?', '45°', '0° or 90°', '30°', '60°'],
+['a sin²θ + b cos²θ with a > b. Maximum = ?', 'a', 'b', 'a + b', '√{a² + b²}'],
+['a sin²θ + b cos²θ with a > b. Minimum = ?', 'b', 'a', '0', 'a − b'],
+['(sin θ · cos θ)ⁿ. Maximum = ?', '[[1 // 2ⁿ]]', '1', '[[1 // 2]]', '2ⁿ'],
+['(sin θ · cos θ)ⁿ with n odd. Minimum = ?', '−[[1 // 2ⁿ]]', '0', '−1', '[[1 // 2ⁿ]]'],
+['(sin θ · cos θ)ⁿ with n even. Minimum = ?', '0', '−[[1 // 2ⁿ]]', '[[1 // 2ⁿ]]', '−1'],
+['a sin²θ + b cosec²θ with a ≥ b. Minimum = ?', '2√{ab}', 'a + b', '(√{a} + √{b})²', 'ab', {n: 'Same minimum for a cos²θ + b sec²θ.'}],
+['a sin²θ + b cosec²θ with b > a. Minimum = ?', 'a + b', '2√{ab}', '(√{a} + √{b})²', 'b − a', {n: 'Same minimum for a cos²θ + b sec²θ.'}],
+['a tan²θ + b cot²θ. Minimum = ?', '2√{ab}', 'a + b', '(√{a} + √{b})²', '√{ab}', {n: 'Always 2√ab, whichever of a, b is larger.'}],
+['a sec²θ + b cosec²θ. Minimum = ?', '(√{a} + √{b})²', '2√{ab}', 'a + b', '(a + b)²'],
+['If A + B + C = 180°, tan A + tan B + tan C = ?', 'tan A · tan B · tan C', '0', '1', 'tan A tan B + tan B tan C + tan C tan A'],
+['If A + B + C = 180°, cot A cot B + cot B cot C + cot C cot A = ?', '1', '0', 'cot A · cot B · cot C', '−1'],
+['If A + B + C = 90°, tan A tan B + tan B tan C + tan C tan A = ?', '1', '0', 'tan A · tan B · tan C', 'tan A + tan B + tan C'],
+['If A + B + C = 90°, cot A + cot B + cot C = ?', 'cot A · cot B · cot C', '1', '0', 'cot A cot B + cot B cot C + cot C cot A'],
+['If A = B + C, tan A · tan B · tan C = ?', 'tan A − tan B − tan C', 'tan A + tan B + tan C', 'tan B + tan C − tan A', '1'],
+['If A + B = 45° (or 225°), (1 + tan A)(1 + tan B) = ?', '2', '1', '0', '√{2}'],
+['If A + B = 45° (or 225°), (cot A − 1)(cot B − 1) = ?', '2', '1', '−2', '0', {n: 'Same as (1 − cot A)(1 − cot B) = 2.'}],
+['If A + B = 135°, (1 − tan A)(1 − tan B) = ?', '2', '1', '0', '−1', {n: 'Same as (tan A − 1)(tan B − 1) = 2.'}],
+['If A + B = 135°, (1 + cot A)(1 + cot B) = ?', '2', '1', '0', '−2'],
+['Sine rule: [[sin A // a]] = ?', '[[sin B // b]] = [[sin C // c]]', '[[sin B // a]] = [[sin C // a]]', '[[cos B // b]] = [[cos C // c]]', '[[b // sin B]] = [[c // sin C]]'],
+['Cosine rule: cos B = ?', '[[a² + c² − b² // 2ac]]', '[[a² + b² − c² // 2ac]]', '[[b² + c² − a² // 2ac]]', '[[a² + c² − b² // ac]]'],
+['(1 + tan θ + sec θ)(1 + cot θ − cosec θ) = ?', '2', '1', '0', '2 sec θ'],
+['(1 + cot θ + cosec θ)(1 + tan θ − sec θ) = ?', '2', '1', '0', '2 cosec θ', {n: 'Your notes pair cot with sec here: (1 + cot θ + sec θ)(1 + tan θ − cosec θ). That version is not 2 (θ = 30° gives about −1.64). The identity pairs cot with cosec and tan with sec.'}],
+['cot θ + tan θ = ?', 'cosec θ · sec θ', 'sin θ · cos θ', 'sec θ + cosec θ', '1'],
+['cosec²θ · sec²θ = ?', 'cosec²θ + sec²θ', '1', 'cosec²θ − sec²θ', 'tan²θ + cot²θ'],
+['If sin θ + cos θ = x, then sin θ − cos θ = ?', '±√{2 − x²}', '√{x² − 2}', '√{1 − x²}', '2 − x²'],
+['(sin θ + cos θ + 1)(sin θ + cos θ − 1) = ?', '2 sin θ cos θ', '1', '2', 'sin θ cos θ'],
+['[[sin³θ + cos³θ // 1 − sin θ cos θ]] = ?', 'sin θ + cos θ', 'sin θ − cos θ', '1', 'sin θ cos θ'],
+['sin⁴θ + cos⁴θ = ?', '1 − 2 sin²θ cos²θ', '1', '1 + 2 sin²θ cos²θ', '1 − sin²θ cos²θ'],
+['[[1 + tan²θ // 1 + cot²θ]] = ?', 'tan²θ', 'cot²θ', '1', 'sec²θ'],
+],
+
+num: [
+['Average of an AP = ?', '[[a₁ + aₙ // 2]]', '[[a₁ + aₙ // n]]', '[[aₙ − a₁ // 2]]', '[[a₁ · aₙ // 2]]'],
+['Sum of the first n natural numbers = ?', '[[n(n + 1) // 2]]', '[[n(n − 1) // 2]]', 'n²', 'n(n + 1)'],
+['Average of the first n natural numbers = ?', '[[n + 1 // 2]]', '[[n // 2]]', 'n + 1', '[[n − 1 // 2]]'],
+['Sum of the first n even numbers = ?', 'n(n + 1)', 'n²', '[[n(n + 1) // 2]]', '2n²'],
+['Average of the first n even numbers = ?', 'n + 1', 'n', '[[n // 2]]', '2n'],
+['Sum of the first n odd numbers = ?', 'n²', 'n(n + 1)', '2n − 1', 'n² − 1'],
+['Average of the first n odd numbers = ?', 'n', 'n + 1', '[[n + 1 // 2]]', '2n − 1'],
+['Sum of squares of the first n natural numbers = ?', '[[n(n + 1)(2n + 1) // 6]]', '[[n(n + 1)(2n + 1) // 3]]', '([[n(n + 1) // 2]])²', '[[n²(n + 1) // 2]]'],
+['Sum of cubes of the first n natural numbers = ?', '([[n(n + 1) // 2]])²', '[[n(n + 1)(2n + 1) // 6]]', '[[n²(n + 1)² // 2]]', '[[n(n + 1) // 2]]'],
+['Two numbers with HCF H are N₁ = Ha and N₂ = Hb (a, b co-prime). N₁ + N₂ = ?', 'H(a + b)', 'H + a + b', 'Hab', '[[a + b // H]]', {n: 'Likewise N₁ − N₂ = H(a − b).'}],
+['For two numbers, LCM × HCF = ?', 'N₁ × N₂', 'N₁ + N₂', '[[N₁ // N₂]]', '(N₁ × N₂)²'],
+['N₁ = Ha, N₂ = Hb (a, b co-prime). [[LCM // HCF]] = ?', 'a × b', 'a + b', '[[a // b]]', 'H × a × b'],
+['LCM of [[a // b]], [[c // d]], [[e // f]] = ?', '[[LCM(a, c, e) // HCF(b, d, f)]]', '[[HCF(a, c, e) // LCM(b, d, f)]]', '[[LCM(a, c, e) // LCM(b, d, f)]]', '[[HCF(a, c, e) // HCF(b, d, f)]]'],
+['HCF of [[a // b]], [[c // d]], [[e // f]] = ?', '[[HCF(a, c, e) // LCM(b, d, f)]]', '[[LCM(a, c, e) // HCF(b, d, f)]]', '[[HCF(a, c, e) // HCF(b, d, f)]]', '[[LCM(a, c, e) // LCM(b, d, f)]]'],
+['LCM of two consecutive even numbers a and b = ?', '[[a × b // 2]]', 'a × b', '2ab', '[[a + b // 2]]'],
+['N = aˣ · bʸ · cᶻ (a, b, c prime). Number of prime factors = ?', 'x + y + z', 'xyz', '(x + 1)(y + 1)(z + 1)', '3'],
+['N = aˣ · bʸ · cᶻ (a, b, c prime). Number of factors = ?', '(x + 1)(y + 1)(z + 1)', 'xyz', 'x + y + z + 1', '(x + y + z)!'],
+['N = 2ˣ · bʸ · cᶻ (b, c odd primes). Number of even factors = ?', 'x(y + 1)(z + 1)', '(x + 1)(y + 1)(z + 1)', '(x + 1)yz', 'xyz'],
+['N = 2ˣ · bʸ · cᶻ (b, c odd primes). Number of odd factors = ?', '(y + 1)(z + 1)', 'x(y + 1)(z + 1)', 'yz', '(x + 1)(y + 1)(z + 1) − x'],
+['N = aˣ · bʸ · cᶻ. Sum of all factors = ?', '(a⁰ + … + aˣ)(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(a¹ + … + aˣ)(b¹ + … + bʸ)(c¹ + … + cᶻ)', 'aˣ + bʸ + cᶻ', '(x + 1)(y + 1)(z + 1)'],
+['N = 2ˣ · bʸ · cᶻ. Sum of even factors = ?', '(2¹ + … + 2ˣ)(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(2⁰ + … + 2ˣ)(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(2¹ + … + 2ˣ)(b¹ + … + bʸ)(c¹ + … + cᶻ)'],
+['N = 2ˣ · bʸ · cᶻ. Sum of odd factors = ?', '(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(2¹ + … + 2ˣ)(b⁰ + … + bʸ)(c⁰ + … + cᶻ)', '(b¹ + … + bʸ)(c¹ + … + cᶻ)', '(2⁰ + … + 2ˣ)(b⁰ + … + bʸ)'],
+['For integers n, x, y: remainder of [[(nx + 1)ʸ // n]] = ?', '1', '0', 'x', 'y'],
+['If a, b, c are in GP, then', 'b² = ac', '2b = a + c', 'b = ac', 'a² = bc'],
+['Number of integers strictly between x and y (x > y) = ?', 'x − y − 1', 'x − y', 'x − y + 1', 'x + y − 1'],
+['Two numbers are each divided by their difference. The remainders are', 'the same', 'both 0', 'both 1', 'different by 1'],
+['x ÷ y leaves remainder a. The remainder of xⁿ ÷ y equals the remainder of', 'aⁿ ÷ y', 'a ÷ y', 'xⁿ ÷ a', 'na ÷ y'],
+['N₁ and N₂ leave remainders R₁ and R₂ with the same divisor; N₁ + N₂ leaves R. Then R₁ + R₂ − R = ?', 'the divisor (or 0 if R₁ + R₂ < divisor)', 'the quotient', '1', 'N₁ + N₂'],
+['nth term of an AP = ?', 'a₁ + (n − 1)d', 'a₁ + nd', 'a₁ + (n + 1)d', 'a₁dⁿ⁻¹'],
+['Sum of n terms of an AP = ?', '[[n // 2]][2a + (n − 1)d]', '[[n // 2]][a + (n − 1)d]', 'n[2a + (n − 1)d]', '[[n // 2]][2a + nd]'],
+['Sum of n terms of an AP, using first and last terms = ?', 'n · [[a₁ + aₙ // 2]]', '[[a₁ + aₙ // 2]]', 'n(a₁ + aₙ)', '[[n // 2]](aₙ − a₁)'],
+['Number of terms of an AP = ?', '[[aₙ − a₁ // d]] + 1', '[[aₙ − a₁ // d]]', '[[aₙ − a₁ // d]] − 1', '[[aₙ + a₁ // d]]'],
+['nth term of a GP = ?', 'a₁rⁿ⁻¹', 'a₁rⁿ', 'a₁ + (n − 1)r', 'a₁r^{n+1}'],
+['Sum of n terms of a GP with r > 1 = ?', '[[a₁(rⁿ − 1) // r − 1]]', '[[a₁(rⁿ − 1) // r + 1]]', '[[a₁(rⁿ⁻¹ − 1) // r − 1]]', '[[a₁rⁿ // r − 1]]', {n: 'Your notes have rⁿ − 1 in the denominator too; it should be r − 1.'}],
+['Sum of n terms of a GP with r < 1 = ?', '[[a₁(1 − rⁿ) // 1 − r]]', '[[a₁(1 − rⁿ) // 1 + r]]', '[[a₁ // 1 − r]]', '[[a₁(1 − rⁿ⁻¹) // 1 − r]]', {n: 'Your notes have 1 − rⁿ in the denominator too; it should be 1 − r. a₁/(1 − r) is the sum to infinity.'}],
+['xⁿ − aⁿ is divisible by x − a', 'for every n', 'only when n is even', 'only when n is odd', 'never'],
+['xⁿ − aⁿ is divisible by x + a', 'only when n is even', 'only when n is odd', 'for every n', 'never'],
+['xⁿ + aⁿ is divisible by x + a', 'only when n is odd', 'only when n is even', 'for every n', 'never'],
+['Remainder of [[xⁿ // x − 1]] = ?', '1', '0', 'x', '−1'],
+['Remainder of [[(x − 1)ⁿ // x]] = ?', '(−1)ⁿ', '1', '−1', '0'],
+['HCF of (xᵐ − 1) and (xⁿ − 1) = ?', 'x^{HCF(m, n)} − 1', 'x^{LCM(m, n)} − 1', 'x^{m − n} − 1', 'x − 1'],
+['A number of the form xxx (e.g. 777) is always divisible by', '3 and 37', '7 and 11', '11 and 13', '3 and 11'],
+['A number of the form xyxy (e.g. 2525) is always divisible by', '101 (quotient xy)', '11', '1001', '111'],
+['A number of the form xyzxyz (e.g. 425425) is always divisible by', '1001 (so also 7, 11, 13)', '101', '111', '10101'],
+['A number of the form xy0xy (e.g. 47047) is always divisible by', '1001', '101', '111', '10101'],
+['A number of the form xyxyxy (e.g. 373737) is always divisible by', '10101', '1001', '101', '111'],
+['Two-digit numbers: ab + ba = ?', '11(a + b)', '10(a + b)', '9(a + b)', '11(a − b)'],
+['Two-digit numbers (a > b): ab − ba = ?', '9(a − b)', '11(a − b)', '10(a − b)', '9(a + b)'],
+['T₁, T₂, …, Tₙ in AP with common difference d. [[1 // T₁T₂]] + [[1 // T₂T₃]] + … + [[1 // Tₙ₋₁Tₙ]] = ?', '[[1 // d]]([[1 // T₁]] − [[1 // Tₙ]])', 'd([[1 // T₁]] − [[1 // Tₙ]])', '[[1 // d]]([[1 // T₁]] + [[1 // Tₙ]])', '[[1 // T₁]] − [[1 // Tₙ]]'],
+['If x = n(n + 1), √{x + √{x + √{x + …}}} = ?', 'n + 1', 'n', 'n(n + 1)', 'n − 1'],
+['If x = n(n + 1), √{x − √{x − √{x − …}}} = ?', 'n', 'n + 1', 'n − 1', '√{n}'],
+['√{x√{x√{x …}}} = ?', 'x', '√{x}', 'x²', '1'],
+['A number leaves remainder r when divided by each of a, b, c. Number = ? (k = LCM of a, b, c)', 'kn + r', 'kn − r', 'k + r', 'kn'],
+['Divided by a, b, c it leaves p, q, r, where a − p = b − q = c − r = t. Number = ? (k = LCM)', 'kn − t', 'kn + t', 'kn − (p + q + r)', 'kn + p'],
+['Largest number that divides a, b, c leaving remainder k in each case = ?', 'HCF of (a − k), (b − k), (c − k)', 'LCM of (a − k), (b − k), (c − k)', 'HCF of (a + k), (b + k), (c + k)', 'HCF(a, b, c) − k'],
+['Largest number that divides a, b, c leaving remainders p, q, r = ?', 'HCF of (a − p), (b − q), (c − r)', 'LCM of (a − p), (b − q), (c − r)', 'HCF of (a + p), (b + q), (c + r)', 'HCF(a, b, c) − (p + q + r)'],
+['Largest number that divides a, b, c leaving the same (unknown) remainder = ?', 'HCF of (a − b), (b − c), (c − a)', 'HCF(a, b, c)', 'LCM of (a − b), (b − c), (c − a)', 'HCF of (a + b), (b + c), (c + a)'],
+['Empirical relation: Mode = ?', '3 Median − 2 Mean', '3 Mean − 2 Median', '2 Median − 3 Mean', '3 Median + 2 Mean'],
+['Mode of grouped data = ?', 'L + [[f₁ − f₀ // 2f₁ − f₀ − f₂]] × h', 'L + [[f₁ − f₀ // f₁ − f₀ − f₂]] × h', 'L + [[f₁ − f₂ // 2f₁ − f₀ − f₂]] × h', 'L + [[f₁ − f₀ // 2f₁ + f₀ + f₂]] × h'],
+['Median of grouped data = ?', 'L + [[[[N // 2]] − cf // f]] × h', 'L + [[[[N // 2]] + cf // f]] × h', 'L + [[N − cf // f]] × h', 'L + [[cf − [[N // 2]] // f]] × h'],
+['Coefficient of range = ?', '[[H − L // H + L]]', '[[H + L // H − L]]', 'H − L', '[[H − L // 2]]'],
+['Coefficient of variation = ?', '[[SD // Mean]] × 100', '[[Mean // SD]] × 100', '[[SD² // Mean]] × 100', '[[SD // Median]] × 100'],
+['Coefficient of skewness (median form) Sk = ?', '[[3(Mean − Median) // SD]]', '[[3(Median − Mean) // SD]]', '[[Mean − Median // 3 SD]]', '[[3(Mean − Median) // Mean]]'],
+['Triple alligation: items at ₹20, ₹24 and ₹30 are mixed to make a ₹25 mixture. Ratio (20 : 24 : 30) = ?', '1 : 5 : 2', '1 : 2 : 5', '2 : 5 : 1', '5 : 1 : 2', {n: 'Check: (20×1 + 24×5 + 30×2) ÷ 8 = 25.'}],
+['ax + by = p and cx + dy = q. x = ?', '[[bq − dp // bc − ad]]', '[[dp − bq // bc − ad]]', '[[aq − cp // ad − bc]]', '[[bq − dp // ad − bc]]'],
+['ax + by = p and cx + dy = q. y = ?', '[[aq − cp // ad − bc]]', '[[cp − aq // ad − bc]]', '[[bq − dp // bc − ad]]', '[[aq − cp // bc − ad]]'],
+],
+
+geo: [
+['Heron\'s formula: area of a triangle = ? (s = [[a + b + c // 2]])', '√{s(s − a)(s − b)(s − c)}', '√{s(s + a)(s + b)(s + c)}', 's√{(s − a)(s − b)(s − c)}', '√{(s − a)(s − b)(s − c)}'],
+['Area of a triangle from its medians m₁, m₂, m₃ (s = [[m₁ + m₂ + m₃ // 2]]) = ?', '[[4 // 3]]√{s(s − m₁)(s − m₂)(s − m₃)}', '[[3 // 4]]√{s(s − m₁)(s − m₂)(s − m₃)}', '√{s(s − m₁)(s − m₂)(s − m₃)}', '[[2 // 3]]√{s(s − m₁)(s − m₂)(s − m₃)}'],
+['Area of a triangle from two sides and the included angle = ?', '[[1 // 2]] ab sin C', 'ab sin C', '[[1 // 2]] ab cos C', '[[1 // 2]] bc sin C'],
+['Area of an equilateral triangle with side a = ?', '[[√{3} // 4]]a²', '[[√{3} // 2]]a²', '[[√{3} // 4]]a', '[[3 // 4]]a²'],
+['Height of an equilateral triangle with side a = ?', '[[√{3} // 2]]a', '[[√{3} // 4]]a', '[[a // √{3}]]', '[[√{2} // 2]]a'],
+['Isosceles triangle, equal sides a, base b. Area = ?', '[[b // 4]]√{4a² − b²}', '[[a // 4]]√{4b² − a²}', '[[b // 2]]√{4a² − b²}', '[[b // 4]]√{a² − 4b²}'],
+['Isosceles right triangle with hypotenuse c. Area = ?', '[[c² // 4]]', '[[c² // 2]]', '[[c² // 8]]', '[[c² // 3]]'],
+['Isosceles right triangle with hypotenuse c. Perimeter = ?', 'c(√{2} + 1)', 'c(√{2} − 1)', 'c(√{3} + 1)', 'c(2 + √{2})'],
+['Stewart\'s theorem: cevian x splits the base into m and n (figure). Then', 'a²n + b²m = (m + n)(x² + mn)', 'a²m + b²n = (m + n)(x² + mn)', 'a²n + b²m = (m + n)(x² − mn)', 'a²n + b²m = x² + mn', {d: 'stewart'}],
+['Stewart\'s theorem in an isosceles triangle (a = b): x² = ?', 'a² − mn', 'a² + mn', 'a² − m²', 'mn − a²', {d: 'stewart'}],
+['AD bisects ∠A (figure). AD² = ?', 'AB × AC − BD × DC', 'AB × AC + BD × DC', 'BD × DC − AB × AC', 'AB² − BD²', {d: 'bisector'}],
+['Internal angle bisector theorem (AD bisects ∠A): [[AB // AC]] = ?', '[[BD // DC]]', '[[DC // BD]]', '[[AD // DC]]', '[[BD // BC]]', {d: 'bisector'}],
+['External angle bisector theorem (AD bisects the exterior angle at A, D on BC produced): [[AB // AC]] = ?', '[[BD // DC]]', '[[DC // BD]]', '[[BC // CD]]', '[[AD // DC]]', {d: 'extbisector'}],
+['I is the incentre; AD bisects ∠A. [[AI // ID]] = ?', '[[AB + AC // BC]]', '[[BC // AB + AC]]', '[[AB + BC // AC]]', '[[AB + AC // 2BC]]', {d: 'incentre', n: 'Likewise BI/IE = (BA + BC)/AC and CI/IF = (CA + CB)/AB.'}],
+['A triangle has altitudes h₁, h₂, h₃ and inradius r. Then', '[[1 // r]] = [[1 // h₁]] + [[1 // h₂]] + [[1 // h₃]]', 'r = h₁ + h₂ + h₃', '[[3 // r]] = [[1 // h₁]] + [[1 // h₂]] + [[1 // h₃]]', '[[1 // r]] = [[1 // h₁ + h₂ + h₃]]'],
+['Apollonius (AD is a median): AB² + AC² = ?', '2(AD² + BD²)', '2(AD² + BC²)', 'AD² + BD²', '4(AD² + BD²)', {d: 'centroid'}],
+['Equilateral triangle with side a, centroid G. AG = ?', '[[a // √{3}]]', '[[a // 2√{3}]]', '[[√{3} // 2]]a', '[[a // 3]]', {n: 'In an equilateral triangle the median equals the height, (√3/2)a.'}],
+['AD, BE, CF are the medians. 3(AB² + BC² + CA²) = ?', '4(AD² + BE² + CF²)', '3(AD² + BE² + CF²)', '2(AD² + BE² + CF²)', '9(AD² + BE² + CF²)', {d: 'centroid'}],
+['D, E, F are the midpoints of BC, CA, AB. DE + EF + FD = ?', '[[1 // 2]](AB + BC + CA)', '[[1 // 3]](AB + BC + CA)', '[[1 // 4]](AB + BC + CA)', 'AB + BC + CA', {d: 'centroid'}],
+['Right triangle, ∠B = 90°, hypotenuse AC = c, BD the median, O the centroid. BO = ?', '[[c // 3]]', '[[c // 2]]', '[[c // 6]]', '[[2c // 3]]', {d: 'rtcentroid', n: 'BD = c/2, BO = c/3, OD = c/6.'}],
+['Right triangle, ∠B = 90°, hypotenuse AC = c, BD the median, O the centroid. OD = ?', '[[c // 6]]', '[[c // 3]]', '[[c // 4]]', '[[c // 2]]', {d: 'rtcentroid'}],
+['Inradius r = ?', '[[Area // s]]', '[[Area // 2s]]', '[[2 Area // s]]', '[[s // Area]]'],
+['Inradius of an equilateral triangle with side a = ?', '[[a // 2√{3}]]', '[[a // √{3}]]', '[[a // 3√{3}]]', '[[√{3} // 2]]a'],
+['Inradius of a right triangle with legs a, b and hypotenuse c = ?', '[[a + b − c // 2]]', '[[a + b + c // 2]]', '[[a + b − c // 3]]', '[[ab // a + b + c]] × 2', {n: 'ab/(a + b + c) also equals r; 2ab/(a + b + c) is twice it.'}],
+['I is the incentre. ∠BIC = ?', '90° + [[A // 2]]', '90° − [[A // 2]]', '180° − A', '2A', {d: 'incentre'}],
+['E is the excentre opposite A (meeting of the external bisectors at B and C). ∠BEC = ?', '90° − [[A // 2]]', '90° + [[A // 2]]', '180° − 2A', '[[A // 2]]', {d: 'excentre'}],
+['Circumradius R = ?', '[[abc // 4 × Area]]', '[[abc // 2 × Area]]', '[[Area // abc]]', '[[4abc // Area]]'],
+['Circumradius of an equilateral triangle with side a = ?', '[[a // √{3}]]', '[[a // 2√{3}]]', 'a√{3}', '[[a // 3]]'],
+['Circumradius of a right triangle with hypotenuse c = ?', '[[c // 2]]', '[[c // 3]]', 'c', '[[c // √{2}]]'],
+['O is the circumcentre. ∠BOC = ?', '2A', '180° − A', '90° + [[A // 2]]', 'A', {d: 'circumcentre'}],
+['Sine rule with circumradius R: 2R = ?', '[[a // sin A]]', '[[sin A // a]]', '[[a // cos A]]', '[[a // 2 sin A]]'],
+['Distance d between the incentre and circumcentre: d = ?', '√{R² − 2Rr}', '√{R² + 2Rr}', '√{R² − Rr}', 'R − r'],
+['abc = ? (R circumradius, r inradius, s semi-perimeter)', '4Rrs', '2Rrs', 'Rrs', '[[4Rr // s]]'],
+['O is the orthocentre. ∠BOC = ?', '180° − A', '2A', '90° + [[A // 2]]', '180° − 2A', {d: 'orthocentre'}],
+['O is the orthocentre; AD, BE, CF are the altitudes. Then', 'AO × OD = BO × OE = CO × OF', 'AO × OE = BO × OF = CO × OD', '[[AO // OD]] = [[BO // OE]] = [[CO // OF]]', 'AO + OD = BO + OE = CO + OF', {d: 'orthocentre'}],
+['AE ⊥ BC and AD is a diameter of the circumcircle (figure). ∠EAD = ?', '∠B − ∠C', '[[1 // 2]](∠B − ∠C)', '∠B + ∠C', '90° − ∠A', {d: 'ead1'}],
+['AE ⊥ BC and AD bisects ∠A (figure). ∠EAD = ?', '[[1 // 2]]|∠B − ∠C|', '|∠B − ∠C|', '[[1 // 2]](∠B + ∠C)', '90° − [[1 // 2]]∠A', {d: 'ead2'}],
+['BD bisects ∠B; CD bisects the exterior angle at C (figure). ∠BDC = ?', '[[A // 2]]', '90° − [[A // 2]]', '90° + [[A // 2]]', 'A', {d: 'bdc'}],
+['∠B = 90° and BD ⊥ AC. AB² = ?', 'AD × AC', 'AD × DC', 'CD × CA', 'AD × AB', {d: 'rtalt'}],
+['∠B = 90° and BD ⊥ AC. BC² = ?', 'CD × CA', 'AD × AC', 'AD × DC', 'BD × AC', {d: 'rtalt'}],
+['∠B = 90° and BD ⊥ AC. BD² = ?', 'AD × DC', 'AD × AC', 'CD × CA', 'AB × BC', {d: 'rtalt'}],
+['∠B = 90° and BD ⊥ AC. BD = ?', '[[AB × BC // AC]]', '[[AB × AC // BC]]', '[[AC // AB × BC]]', '[[AB + BC // AC]]', {d: 'rtalt'}],
+['∠B = 90°; the incircle touches AC at D. Area of △ABC = ?', 'AD × DC', '[[1 // 2]] AD × DC', 'AB × BC', 'r × AC', {d: 'rtincircle'}],
+['Medians BE and CF meet at 90°. AB² + AC² = ?', '5BC²', '2BC²', '3BC²', '4BC²', {d: 'medperp'}],
+['Isosceles △ABC (AB = AC, BC the unequal side) with medians BE ⊥ CF. [[AB² // BC²]] = ?', '[[5 // 2]]', '[[2 // 5]]', '[[5 // 4]]', '[[3 // 2]]', {d: 'medperp'}],
+['∠B = 90° and medians AD, BE meet at 90°. AB : BC : AC = ?', '1 : √{2} : √{3}', '1 : √{3} : 2', '√{2} : 1 : √{3}', '1 : 2 : √{5}', {d: 'rtmedperp'}],
+['Two sides a₁ and a₂ of a triangle are given (a₁ the smaller). Number of possible integer values of the third side = ?', '2a₁ − 1', '2a₁', '2a₁ + 1', 'a₁ + a₂ − 1'],
+['∠B = 90°, E on AB, D on BC (figure). Then', 'AC² + ED² = AD² + EC²', 'AC² + AD² = ED² + EC²', 'AC + ED = AD + EC', 'AC² + EC² = AD² + ED²', {d: 'edac'}],
+['∠B = 90°, D on BC with ∠BAD = ∠C (figure). AB = ?', '√{BD × BC}', '√{DC × BC}', '√{BD × DC}', '[[BD × BC // AC]]', {d: 'absd'}],
+['∠B = 90° and BD is the median to AC. BD = ?', '[[AC // 2]] = AD = DC', '[[AC // 3]]', '[[AB // 2]]', '[[AC // √{2}]]', {d: 'rtmedian'}],
+['Poles of height a and c; lines from each top to the other\'s foot cross at height b. b = ?', '[[ac // a + c]]', '√{ac}', '[[a + c // 2]]', '[[ac // a − c]]', {d: 'poles1'}],
+['Poles of height a and c stand b apart; the lines from each top to the other\'s foot cross at 90°. b = ?', '√{ac}', '[[ac // a + c]]', '[[a + c // 2]]', 'a + c', {d: 'poles2'}],
+['P₁, P₂, P₃ are the perpendiculars from a point inside an equilateral triangle (side a) to its sides. P₁ + P₂ + P₃ = ?', '[[√{3} // 2]]a (its height)', '[[√{3} // 4]]a', 'a', '[[a // √{3}]]', {d: 'eqpoint'}],
+['Number of integer-sided triangles with even perimeter p ≈ ?', '[[p² // 48]] (nearest whole number)', '[[(p + 3)² // 48]]', '[[p² // 12]]', '[[p // 3]]'],
+['Number of integer-sided triangles with odd perimeter p ≈ ?', '[[(p + 3)² // 48]] (nearest whole number)', '[[p² // 48]]', '[[(p + 1)² // 48]]', '[[(p + 3)² // 12]]'],
+['O is any point inside rectangle ABCD, making triangles A1, A2, A3, A4 (figure). Then', 'A1 + A3 = A2 + A4', 'A1 + A2 = A3 + A4', 'A1 = A3', 'A1 × A2 = A3 × A4', {d: 'rectpt', n: 'If O is where the diagonals cross, all four are equal.'}],
+['O is any point inside rectangle ABCD. OA² + OC² = ?', 'OB² + OD²', 'OA² + OB²', 'OB × OD', '2(OB² + OD²)', {d: 'rectpt'}],
+['Parallelogram with sides l, b and diagonals d₁, d₂. d₁² + d₂² = ?', '2(l² + b²)', 'l² + b²', '4(l² + b²)', '2(l + b)²'],
+['Area of a parallelogram with sides l, b and angle θ between them = ?', 'lb sin θ', 'lb cos θ', '[[1 // 2]]lb sin θ', '(l + b) sin θ', {n: 'Also l × h₁ = b × h₂.'}],
+['Rhombus with side a and diagonals d₁, d₂. d₁² + d₂² = ?', '4a²', '2a²', 'a²', '8a²'],
+['Area of a rhombus with diagonals d₁, d₂ = ?', '[[1 // 2]]d₁d₂', 'd₁d₂', '[[1 // 4]]d₁d₂', '2d₁d₂', {n: 'Also a² sin θ = base × height.'}],
+['Area of a trapezium with parallel sides a, b and height h = ?', '[[1 // 2]](a + b)h', '(a + b)h', '[[1 // 2]](a − b)h', '[[1 // 2]]abh'],
+['Trapezium ABCD (AB ∥ CD), diagonals meet at O. [[OA // OC]] = ?', '[[OB // OD]]', '[[OD // OB]]', '[[OC // OB]]', '1', {d: 'trap'}],
+['Trapezium ABCD (AB ∥ CD). AC² + BD² = ?', 'AD² + BC² + 2(AB × CD)', 'AD² + BC² + AB × CD', 'AD² + BC² − 2(AB × CD)', 'AD² + BC²', {d: 'trap'}],
+['Trapezium ABCD; EF is drawn parallel to the parallel sides (figure). [[AE // ED]] = ?', '[[BF // FC]]', '[[FC // BF]]', '[[AB // CD]]', '[[EF // AB]]', {d: 'trapef'}],
+['Trapezium: E and F are the midpoints of the non-parallel sides AD and BC. EF = ?', '[[1 // 2]](AB + CD)', '[[1 // 2]](AB − CD)', 'AB + CD', '√{AB × CD}', {d: 'trapef'}],
+['Trapezium: G and H are the midpoints of the diagonals AC and BD. GH = ?', '[[1 // 2]](AB − CD)', '[[1 // 2]](AB + CD)', 'AB − CD', '[[1 // 4]](AB − CD)', {d: 'trapef'}],
+['Trapezium ABCD; M is the midpoint of BC. Area of △AMD = ?', '[[1 // 2]] area of ABCD', '[[1 // 3]] area of ABCD', '[[1 // 4]] area of ABCD', '[[2 // 3]] area of ABCD', {d: 'trapm', n: 'So △AMD = △MDC + △MAB.'}],
+['Trapezium ABCD; AO and BO bisect ∠A and ∠B. ∠AOB = ?', '[[1 // 2]](∠C + ∠D)', '[[1 // 2]](∠A + ∠B)', '∠C + ∠D', '180° − [[1 // 2]](∠C + ∠D)', {d: 'trapbis'}],
+['Concave figure (arrowhead): ∠AOC = ? (figure)', 'x + y + z', 'x + y − z', '180° − (x + y + z)', '360° − (x + y + z)', {d: 'dart'}],
+['Cyclic quadrilateral: sum of opposite angles = ?', '180°', '360°', '90°', 'equal to each other'],
+['Ptolemy (cyclic quadrilateral ABCD): AC × BD = ?', 'AB × CD + BC × AD', 'AB × BC + CD × DA', 'AB × CD − BC × AD', 'AB × AD + BC × CD', {d: 'cyclic'}],
+['Cyclic ABCD; diagonal AC is cut into m (towards C) and n (towards A). [[m // n]] = ?', '[[DC × CB // DA × AB]]', '[[DA × AB // DC × CB]]', '[[DC // DA]]', '[[DC × DA // CB × AB]]', {d: 'cyclic'}],
+['A circle is inscribed in quadrilateral ABCD. Then', 'AB + CD = AD + BC', 'AB + AD = BC + CD', 'AB × CD = AD × BC', 'AC = BD', {d: 'tangq'}],
+['Circle inscribed in a quadrilateral: angles subtended at the centre by two opposite sides add up to', '180°', '90°', '360°', '270°', {d: 'tangq'}],
+['Sum of all exterior angles of a polygon = ?', '360°', '180°', '(n − 2) × 180°', 'n × 180°', {n: 'Each exterior angle of a regular polygon = 360°/n.'}],
+['Sum of the interior angles of an n-sided polygon = ?', '(n − 2) × 180°', 'n × 180°', '(n − 1) × 180°', '(n − 2) × 90°'],
+['Each interior angle of a regular n-sided polygon = ?', '[[(n − 2) × 180° // n]]', '[[360° // n]]', '(n − 2) × 180°', '[[(n + 2) × 180° // n]]', {n: '= 180° − exterior angle.'}],
+['Number of diagonals of an n-sided polygon = ?', '[[n(n − 3) // 2]]', '[[n(n − 1) // 2]]', 'n(n − 3)', '[[(n − 2)(n − 3) // 2]]'],
+['Chords AB and CD meet at O inside the circle. Then', 'OA × OB = OC × OD', 'OA × OC = OB × OD', 'OA + OB = OC + OD', '[[OA // OB]] = [[OC // OD]]', {d: 'chords'}],
+['Secants OAB and OCD from an outside point O. Then', 'OA × OB = OC × OD', 'OA × AB = OC × CD', 'AB × CD = OA × OC', 'OB × OC = OA × OD', {d: 'secants'}],
+['Secant OAB and tangent OC from an outside point O. Then', 'OA × OB = OC²', 'OA² = OB × OC', 'AB × OB = OC²', 'OA + OB = 2OC', {d: 'tansec'}],
+['A side of a cyclic quadrilateral is produced. The exterior angle equals', 'the interior opposite angle', 'the adjacent interior angle', '180° − the interior opposite angle', 'twice the interior opposite angle', {d: 'cycext'}],
+['The angle between a tangent and a chord at the point of contact equals', 'the angle in the alternate segment', 'the angle in the same segment', '90° − the angle in the alternate segment', 'twice the angle in the alternate segment', {d: 'altseg'}],
+['Chords AB ⊥ CD meet at E; the four pieces are a, b, c, d. Radius r = ?', '[[√{a² + b² + c² + d²} // 2]]', '√{a² + b² + c² + d²}', '[[a + b + c + d // 4]]', '√{ab + cd}', {d: 'perpchords'}],
+['Chords AB ⊥ CD meet at E. AE² + EB² + CE² + ED² = ?', '4r²', '2r²', 'r²', '8r²', {d: 'perpchords'}],
+['Two lines through a cyclic quadrilateral meet outside at angles D and E (figure). The angle F at the shared vertex = ?', '90° − [[D + E // 2]]', '90° + [[D + E // 2]]', '180° − (D + E)', '[[D + E // 2]]', {d: 'twosec', n: 'Your notes also list ∠D = x − y = a − b and ∠E = x − a = y − b. I could not match those letters to the figure with certainty, so they are left out; check them against your source.'}],
+['Distance between the centres equals the difference of the radii. The circles', 'touch internally', 'touch externally', 'cut at two points', 'have no common point'],
+['Two equal circles (radius r) each pass through the other\'s centre. Common chord = ?', '√{3} r', 'r', '2r', '[[√{3} // 2]] r'],
+['Length of the direct common tangent (centres d apart) = ?', '√{d² − (r₁ − r₂)²}', '√{d² − (r₁ + r₂)²}', '√{d² + (r₁ − r₂)²}', 'd − (r₁ − r₂)'],
+['Length of the transverse common tangent (centres d apart) = ?', '√{d² − (r₁ + r₂)²}', '√{d² − (r₁ − r₂)²}', '√{d² + (r₁ + r₂)²}', 'd − (r₁ + r₂)'],
+['Direct common tangent of two circles that touch externally = ?', '2√{r₁r₂}', '√{r₁r₂}', 'r₁ + r₂', '2(r₁ + r₂)'],
+['Two equal circles (radius r) each pass through the other\'s centre. Shaded common area = ?', '[[2 // 3]]πr² − [[√{3} // 2]]r²', '[[2 // 3]]πr² − [[√{3} // 4]]r²', '[[1 // 3]]πr² − [[√{3} // 2]]r²', '[[2 // 3]]πr² + [[√{3} // 2]]r²', {d: 'lens'}],
+['Three equal circles of radius r touch each other. Area enclosed between them = ?', 'r²(√{3} − [[π // 2]])', 'r²(√{3} − π)', 'r²(2√{3} − [[π // 2]])', 'r²([[√{3} // 4]] − [[π // 2]])', {d: 'threecirc', n: 'From (√3/4)a² − πr²/2 with a = 2r.'}],
+['Parallel chords l₁, l₂ and the diameter form a Pythagorean triplet (l₁² + l₂² = D²). Minimum distance between the chords = ?', '[[l₁ − l₂ // 2]]', '[[l₁ + l₂ // 2]]', 'l₁ − l₂', '√{l₁l₂}'],
+['Parallel chords l₁, l₂ and the diameter form a Pythagorean triplet. Maximum distance between the chords = ?', '[[l₁ + l₂ // 2]]', '[[l₁ − l₂ // 2]]', 'l₁ + l₂', 'the diameter'],
+['Area of a regular hexagon with side a = ?', '[[3√{3} // 2]]a²', '[[3√{3} // 4]]a²', '[[√{3} // 4]]a²', '6a²', {n: 'Six equilateral triangles of side a.'}],
+['Regular hexagon with side a: radius of the circumcircle = ?', 'a', '[[√{3} // 2]]a', '2a', '[[a // √{3}]]'],
+['Regular hexagon with side a: radius of the incircle = ?', '[[√{3} // 2]]a', 'a', '[[a // 2]]', '[[a // √{3}]]', {n: 'Equal to the height of one equilateral triangle.'}],
+['Path of width w outside a rectangular park l × b. Area of path = ?', '2w(l + b + 2w)', '2w(l + b − 2w)', 'w(l + b + 2w)', '2w(l + b)'],
+['Path of width w inside a rectangular park l × b. Area of path = ?', '2w(l + b − 2w)', '2w(l + b + 2w)', 'w(l + b − w)', '2w(l + b)'],
+['Euler\'s formula for a polyhedron', 'F + V = E + 2', 'F + E = V + 2', 'V + E = F + 2', 'F + V = E − 2'],
+['Areas of three adjacent faces of a cuboid are x, y, z. Volume = ?', '√{xyz}', 'xyz', '∛{xyz}', '√{x + y + z}'],
+['Area of a regular polygon (e.g. pentagon) with perimeter p and apothem a = ?', '[[1 // 2]] p × a', 'p × a', '[[1 // 4]] p × a', '[[1 // 2]] p + a'],
+],
+
+coord: [
+['Distance between (x₁, y₁) and (x₂, y₂): d² = ?', '(x₂ − x₁)² + (y₂ − y₁)²', '(x₂ + x₁)² + (y₂ + y₁)²', '(x₂ − x₁)² − (y₂ − y₁)²', '(x₂ − x₁) + (y₂ − y₁)', {n: 'From the origin, d² = x² + y².'}],
+['Slope of the line through (x₁, y₁) and (x₂, y₂) = ?', '[[y₂ − y₁ // x₂ − x₁]] = tan θ', '[[x₂ − x₁ // y₂ − y₁]] = tan θ', '[[y₂ + y₁ // x₂ + x₁]]', '[[y₂ − y₁ // x₂ − x₁]] = cot θ'],
+['Slope of ax + by + c = 0 = ?', '−[[a // b]]', '[[a // b]]', '−[[b // a]]', '−[[c // b]]'],
+['Midpoint of (x₁, y₁) and (x₂, y₂) = ?', '([[x₁ + x₂ // 2]], [[y₁ + y₂ // 2]])', '([[x₂ − x₁ // 2]], [[y₂ − y₁ // 2]])', '([[x₁ + y₁ // 2]], [[x₂ + y₂ // 2]])', '(x₁ + x₂, y₁ + y₂)'],
+['Perpendicular distance from (x₁, y₁) to ax + by + c = 0 = ?', '[[|ax₁ + by₁ + c| // √{a² + b²}]]', '[[|ax₁ + by₁ + c| // a² + b²]]', '[[|ax₁ + by₁| // √{a² + b²}]]', '[[|ax₁ + by₁ + c| // √{a + b}]]'],
+['Perpendicular distance from the origin to ax + by + c = 0 = ?', '[[|c| // √{a² + b²}]]', '[[|c| // a² + b²]]', '[[c² // √{a² + b²}]]', '[[√{a² + b²} // |c|]]'],
+['Point dividing (x₁, y₁)–(x₂, y₂) internally in m : n = ?', '([[mx₂ + nx₁ // m + n]], [[my₂ + ny₁ // m + n]])', '([[mx₁ + nx₂ // m + n]], [[my₁ + ny₂ // m + n]])', '([[mx₂ − nx₁ // m − n]], [[my₂ − ny₁ // m − n]])', '([[mx₂ + nx₁ // m − n]], [[my₂ + ny₁ // m − n]])'],
+['Point dividing (x₁, y₁)–(x₂, y₂) externally in m : n = ?', '([[mx₂ − nx₁ // m − n]], [[my₂ − ny₁ // m − n]])', '([[mx₂ + nx₁ // m + n]], [[my₂ + ny₁ // m + n]])', '([[mx₁ − nx₂ // m − n]], [[my₁ − ny₂ // m − n]])', '([[mx₂ − nx₁ // m + n]], [[my₂ − ny₁ // m + n]])'],
+['Polar (r, θ) to Cartesian: x = ?, y = ?', 'x = r cos θ, y = r sin θ', 'x = r sin θ, y = r cos θ', 'x = r tan θ, y = r', 'x = cos θ, y = sin θ'],
+['Cartesian (x, y) to polar: r = ?, tan θ = ?', 'r = √{x² + y²}, tan θ = [[y // x]]', 'r = √{x² + y²}, tan θ = [[x // y]]', 'r = x² + y², tan θ = [[y // x]]', 'r = x + y, tan θ = [[y // x]]'],
+['A(x₁, y₁), B(x₂, y₂). The x-axis divides AB in the ratio', 'y₁ : y₂ (numerically, −y₁ : y₂)', 'x₁ : x₂', 'y₂ : y₁', 'x₂ : x₁'],
+['A(x₁, y₁), B(x₂, y₂). The y-axis divides AB in the ratio', 'x₁ : x₂ (numerically, −x₁ : x₂)', 'y₁ : y₂', 'x₂ : x₁', 'y₂ : y₁'],
+['Points A, B, C are collinear when', 'slope AB = slope BC, i.e. area of △ABC = 0', 'slope AB × slope BC = −1', 'AB = BC', 'area of △ABC = 1'],
+['Slope-intercept form of a line', 'y = mx + c', 'y − y₁ = m(x − x₁)', '[[x // a]] + [[y // b]] = 1', 'ax + by = 0'],
+['Line with x-intercept a and y-intercept b', '[[x // a]] + [[y // b]] = 1', '[[x // b]] + [[y // a]] = 1', 'ax + by = 1', '[[x // a]] − [[y // b]] = 1'],
+['Point-slope form', 'y − y₁ = m(x − x₁)', 'y + y₁ = m(x + x₁)', 'y − y₁ = [[1 // m]](x − x₁)', 'x − x₁ = m(y − y₁)'],
+['Two-point form', 'y − y₁ = [[y₂ − y₁ // x₂ − x₁]](x − x₁)', 'y − y₁ = [[x₂ − x₁ // y₂ − y₁]](x − x₁)', 'y − y₂ = [[y₂ − y₁ // x₂ − x₁]](x − x₁)', 'y + y₁ = [[y₂ − y₁ // x₂ − x₁]](x + x₁)'],
+['Line parallel to the x-axis, a units from it', 'y = ±a', 'x = ±a', 'y = ±ax', 'x + y = a'],
+['Line parallel to the y-axis, b units from it', 'x = ±b', 'y = ±b', 'x = ±by', 'x − y = b'],
+['Line through the origin', 'ax + by = 0, i.e. y = mx', 'y = mx + c (c ≠ 0)', '[[x // a]] + [[y // b]] = 1', 'y = c'],
+['a₁x + b₁y + c₁ = 0 and a₂x + b₂y + c₂ = 0 have exactly one solution when', '[[a₁ // a₂]] ≠ [[b₁ // b₂]]', '[[a₁ // a₂]] = [[b₁ // b₂]] ≠ [[c₁ // c₂]]', '[[a₁ // a₂]] = [[b₁ // b₂]] = [[c₁ // c₂]]', '[[b₁ // b₂]] ≠ [[c₁ // c₂]]', {n: 'The lines intersect.'}],
+['a₁x + b₁y + c₁ = 0 and a₂x + b₂y + c₂ = 0 have no solution when', '[[a₁ // a₂]] = [[b₁ // b₂]] ≠ [[c₁ // c₂]]', '[[a₁ // a₂]] ≠ [[b₁ // b₂]]', '[[a₁ // a₂]] = [[b₁ // b₂]] = [[c₁ // c₂]]', '[[a₁ // b₁]] = [[a₂ // b₂]] = [[c₁ // c₂]]', {n: 'The lines are parallel.'}],
+['a₁x + b₁y + c₁ = 0 and a₂x + b₂y + c₂ = 0 have infinitely many solutions when', '[[a₁ // a₂]] = [[b₁ // b₂]] = [[c₁ // c₂]]', '[[a₁ // a₂]] = [[b₁ // b₂]] ≠ [[c₁ // c₂]]', '[[a₁ // a₂]] ≠ [[b₁ // b₂]]', 'a₁a₂ + b₁b₂ = 0', {n: 'Both are the same line.'}],
+['Angle θ between lines with slopes m₁, m₂: tan θ = ?', '|[[m₂ − m₁ // 1 + m₁m₂]]|', '|[[m₂ + m₁ // 1 − m₁m₂]]|', '|[[m₂ − m₁ // 1 − m₁m₂]]|', '|[[1 + m₁m₂ // m₂ − m₁]]|'],
+['Angle θ between a₁x + b₁y + c = 0 and a₂x + b₂y + d = 0: tan θ = ?', '|[[a₂b₁ − a₁b₂ // a₁a₂ + b₁b₂]]|', '|[[a₁a₂ + b₁b₂ // a₂b₁ − a₁b₂]]|', '|[[a₂b₁ − a₁b₂ // a₁a₂ − b₁b₂]]|', '|[[a₁b₁ − a₂b₂ // a₁a₂ + b₁b₂]]|'],
+['Distance between y = mx + c₁ and y = mx + c₂ = ?', '[[|c₁ − c₂| // √{1 + m²}]]', '[[|c₁ − c₂| // 1 + m²]]', '[[|c₁ − c₂| // √{1 − m²}]]', '[[|c₁ + c₂| // √{1 + m²}]]'],
+['Distance between Ax + By + C₁ = 0 and Ax + By + C₂ = 0 = ?', '[[|C₁ − C₂| // √{A² + B²}]]', '[[|C₁ + C₂| // √{A² + B²}]]', '[[|C₁ − C₂| // A² + B²]]', '[[|C₁ − C₂| // √{A + B}]]'],
+['Reflection of (x₁, y₁) in the x-axis', '(x₁, −y₁)', '(−x₁, y₁)', '(−x₁, −y₁)', '(y₁, x₁)'],
+['Reflection of (x₁, y₁) in the y-axis', '(−x₁, y₁)', '(x₁, −y₁)', '(−x₁, −y₁)', '(−y₁, x₁)'],
+['Reflection of (x₁, y₁) in the line y = x', '(y₁, x₁)', '(−y₁, −x₁)', '(x₁, −y₁)', '(−x₁, y₁)'],
+['Reflection of (x₁, y₁) in the line y = −x', '(−y₁, −x₁)', '(y₁, x₁)', '(−x₁, −y₁)', '(y₁, −x₁)'],
+['Reflection of (x₁, y₁) in the origin', '(−x₁, −y₁)', '(−y₁, −x₁)', '(x₁, −y₁)', '(y₁, x₁)'],
+['Area of a triangle with vertices (x₁, y₁), (x₂, y₂), (x₃, y₃) = ?', '[[1 // 2]]|x₁(y₂ − y₃) + x₂(y₃ − y₁) + x₃(y₁ − y₂)|', '|x₁(y₂ − y₃) + x₂(y₃ − y₁) + x₃(y₁ − y₂)|', '[[1 // 2]]|x₁(y₂ + y₃) + x₂(y₃ + y₁) + x₃(y₁ + y₂)|', '[[1 // 2]]|x₁(y₁ − y₂) + x₂(y₂ − y₃) + x₃(y₃ − y₁)|'],
+['Centroid of a triangle with vertices (x₁, y₁), (x₂, y₂), (x₃, y₃) = ?', '([[x₁ + x₂ + x₃ // 3]], [[y₁ + y₂ + y₃ // 3]])', '([[x₁ + x₂ + x₃ // 2]], [[y₁ + y₂ + y₃ // 2]])', '(x₁ + x₂ + x₃, y₁ + y₂ + y₃)', '([[x₁ + y₁ // 3]], [[x₂ + y₂ // 3]])'],
+['Three vertices are given and you must say what kind of triangle it is. First step:', 'find all three side lengths', 'find the slopes only', 'find the centroid', 'find the area'],
+['Circle with centre (a, b) and radius r', '(x − a)² + (y − b)² = r²', '(x + a)² + (y + b)² = r²', '(x − a)² + (y − b)² = r', 'x² + y² = r² + a² + b²', {n: 'In 3D add (z − c)².'}],
+['x² + y² − 2ax − 2by + c = 0. Centre = ?', '(a, b)', '(−a, −b)', '(2a, 2b)', '(−2a, −2b)'],
+['x² + y² − 2ax − 2by + c = 0. Radius = ?', '√{a² + b² − c}', '√{a² + b² + c}', 'a² + b² − c', '√{a² − b² − c}'],
+],
+
+tsd: [
+['Distance, speed and time: T = ?', '[[D // S]]', '[[S // D]]', 'D × S', 'D − S'],
+['Average speed over two equal distances at S₁ and S₂ = ?', '[[2S₁S₂ // S₁ + S₂]]', '[[S₁ + S₂ // 2]]', '[[S₁S₂ // S₁ + S₂]]', '√{S₁S₂}'],
+['Average speed over three equal distances at S₁, S₂, S₃ = ?', '[[3S₁S₂S₃ // S₁S₂ + S₂S₃ + S₃S₁]]', '[[S₁ + S₂ + S₃ // 3]]', '[[S₁S₂S₃ // S₁S₂ + S₂S₃ + S₃S₁]]', '[[3(S₁S₂ + S₂S₃ + S₃S₁) // S₁S₂S₃]]'],
+['Average speed over two equal times at S₁ and S₂ = ?', '[[S₁ + S₂ // 2]]', '[[2S₁S₂ // S₁ + S₂]]', '√{S₁S₂}', 'S₁ + S₂'],
+['Same distance, speeds in the ratio x : y. Times are in the ratio', 'y : x', 'x : y', 'x² : y²', '1 : 1'],
+['Same distance, speeds in the ratio x : y (times y : x). A handy distance to assume is', 'xy units', 'x + y units', 'x − y units', '[[x // y]] units'],
+['Same distance at speeds S₁ and S₂; times differ by T₁ − T₂. D = ?', '[[S₁S₂ // S₁ − S₂]] × (T₁ − T₂)', '[[S₁ − S₂ // S₁S₂]] × (T₁ − T₂)', '[[S₁S₂ // S₁ + S₂]] × (T₁ − T₂)', '(S₁ + S₂)(T₁ − T₂)'],
+['Circular track of length D, speeds x > y, same direction. Time to meet the first time = ?', '[[D // x − y]]', '[[D // x + y]]', 'LCM([[D // x]], [[D // y]])', '[[D // xy]]'],
+['Circular track of length D, speeds x and y, opposite directions. Time to meet the first time = ?', '[[D // x + y]]', '[[D // x − y]]', 'LCM([[D // x]], [[D // y]])', 'HCF([[D // x]], [[D // y]])'],
+['Circular track of length D, speeds x and y (either direction). Time to meet at the starting point = ?', 'LCM([[D // x]], [[D // y]])', 'HCF([[D // x]], [[D // y]])', '[[D // x − y]]', '[[D // x + y]]'],
+['Circular track, speed ratio a : b in lowest terms, opposite directions. Number of distinct meeting points = ?', 'a + b', 'a − b', 'ab', 'LCM(a, b)'],
+['Circular track, speed ratio a : b in lowest terms, same direction. Number of distinct meeting points = ?', 'a − b (a > b)', 'a + b', 'ab', 'HCF(a, b)'],
+['Two trains start towards each other, meet, then take t₁ and t₂ to reach their destinations. [[S₁ // S₂]] = ?', '√{[[t₂ // t₁]]}', '√{[[t₁ // t₂]]}', '[[t₂ // t₁]]', '[[t₂² // t₁²]]'],
+],
+
+mens: [
+['Area of a square with diagonal d = ?', '[[1 // 2]]d²', 'd²', '2d²', '[[1 // 4]]d²'],
+['Perimeter of a rhombus with diagonals d₁, d₂ = ?', '2√{d₁² + d₂²}', '4√{d₁² + d₂²}', '√{d₁² + d₂²}', '2(d₁ + d₂)'],
+['Area of a quadrilateral with diagonal AC and perpendiculars h₁, h₂ on it = ?', '[[1 // 2]] AC (h₁ + h₂)', 'AC (h₁ + h₂)', '[[1 // 2]] AC × h₁h₂', '[[1 // 4]] AC (h₁ + h₂)'],
+['Perimeter of a sector with radius r and arc l = ?', '2r + l', 'r + l', '2r + 2l', '2πr + l', {n: 'l = rθ with θ in radians.'}],
+['Area of a sector with angle θ° = ?', '[[θ // 360]] × πr²', '[[θ // 180]] × πr²', '[[θ // 360]] × 2πr', '[[θ // 360]] × πr'],
+['Volume of a sphere = ?', '[[4 // 3]]πr³', '[[2 // 3]]πr³', '4πr³', '[[4 // 3]]πr²'],
+['Surface area of a sphere = ?', '4πr²', '2πr²', '3πr²', '[[4 // 3]]πr²'],
+['Volume of a sphere = ? × its surface area', '[[r // 3]]', '[[r // 2]]', '[[r // 4]]', '[[3 // r]]'],
+['Volume of a hemisphere = ?', '[[2 // 3]]πr³', '[[4 // 3]]πr³', '[[1 // 3]]πr³', '2πr³'],
+['Curved surface area of a hemisphere = ?', '2πr²', '3πr²', '4πr²', 'πr²'],
+['Total surface area of a solid hemisphere = ?', '3πr²', '2πr²', '4πr²', '5πr²'],
+['Volume of a hollow sphere (outer R, inner r) = ?', '[[4 // 3]]π(R³ − r³)', '[[4 // 3]]π(R − r)³', '4π(R³ − r³)', '[[4 // 3]]π(R² − r²)'],
+['Surface area of a hollow sphere, inner + outer = ?', '4π(R² + r²)', '4π(R² − r²)', '4π(R + r)²', '2π(R² + r²)'],
+['Volume of a right circular cylinder = ?', 'πr²h', '[[1 // 3]]πr²h', '2πrh', 'πrh²'],
+['Curved surface area of a cylinder = ?', '2πrh', 'πrh', '2πr(h + r)', 'πr²h'],
+['Total surface area of a cylinder = ?', '2πr(h + r)', '2πrh', 'πr(h + 2r)', '2πr(h + 2r)'],
+['Volume of a right circular cone = ?', '[[1 // 3]]πr²h', 'πr²h', '[[1 // 2]]πr²h', '[[1 // 3]]πrh²'],
+['Curved surface area of a cone (slant height L) = ?', 'πrL', 'πrh', '2πrL', 'πr(L + r)'],
+['Total surface area of a cone = ?', 'πr(L + r)', 'πrL', 'πr(L + 2r)', '2πr(L + r)'],
+['Volume of a frustum of a cone = ?', '[[1 // 3]]πh(R² + r² + Rr)', '[[1 // 3]]πh(R² + r² − Rr)', 'πh(R² + r² + Rr)', '[[1 // 3]]πh(R + r)²'],
+['Curved surface area of a frustum (slant height L) = ?', 'π(R + r)L', 'π(R − r)L', '2π(R + r)L', 'π(R + r)h'],
+['Total surface area of a frustum = ?', 'π(R + r)L + π(R² + r²)', 'π(R + r)L + π(R + r)²', 'π(R + r)L', 'π(R − r)L + π(R² + r²)'],
+['Volume of a hollow cylinder = ?', 'π(R² − r²)h', 'π(R − r)²h', '2π(R − r)h', 'π(R² + r²)h'],
+['Curved surface area of a hollow cylinder (inner + outer) = ?', '2π(R + r)h', '2π(R − r)h', 'π(R + r)h', '2π(R² − r²)h'],
+['Total surface area of a hollow cylinder = ?', '2π(R + r)h + 2π(R² − r²)', '2π(R + r)h + 2π(R² + r²)', '2π(R + r)h', '2π(R − r)h + 2π(R² − r²)'],
+['Diagonal of a cube with side a = ?', '√{3} a', '√{2} a', '3a', '2a'],
+['Diagonal of a cuboid = ?', '√{l² + b² + h²}', 'l + b + h', '√{l² + b²}', '√{lb + bh + hl}'],
+['Curved (lateral) surface area of a cuboid = ?', '2(l + b)h', '2(lb + bh + hl)', '(l + b)h', '2lbh'],
+['Total surface area of a cuboid = ?', '2(lb + bh + hl)', '2(l + b)h', 'lb + bh + hl', '6lbh'],
+['Lateral and total surface area of a cube = ?', '4a² and 6a²', '6a² and 4a²', '4a² and 8a²', '2a² and 6a²'],
+['Volume of a prism = ?', 'base area × height', '[[1 // 3]] base area × height', 'base perimeter × height', '[[1 // 2]] base area × height', {n: 'Lateral surface = base perimeter × height.'}],
+['Volume of a pyramid = ?', '[[1 // 3]] base area × height', 'base area × height', '[[1 // 2]] base area × height', '[[1 // 3]] base perimeter × height'],
+['Lateral surface area of a pyramid = ?', '[[1 // 2]] base perimeter × slant height', 'base perimeter × slant height', '[[1 // 3]] base perimeter × slant height', '[[1 // 2]] base area × slant height'],
+['Volume of a regular tetrahedron with edge a = ?', '[[a³ // 6√{2}]]', '[[a³ // 6√{3}]]', '[[a³ // 12]]', '[[√{2}a³ // 3]]'],
+['Height of a regular tetrahedron with edge a = ?', '[[√{2} // √{3}]]a', '[[√{3} // √{2}]]a', '[[√{3} // 2]]a', '[[a // √{3}]]'],
+['Total surface area of a regular tetrahedron with edge a = ?', '[[√{3} // 4]]a² × 4 = √{3}a²', '[[√{3} // 4]]a² × 3', '[[√{3} // 4]]a²', '2√{3}a²', {n: 'Lateral (3 faces) = (√3/4)a² × 3.'}],
+['Largest cylinder that fits inside a cone: [[Vol. of cylinder // Vol. of cone]] = ?', '[[4 // 9]]', '[[1 // 3]]', '[[2 // 3]]', '[[4 // 27]]'],
+['Largest sphere that fits inside a cube: [[Vol. of cube // Vol. of sphere]] = ? (π = [[22 // 7]])', '[[21 // 11]]', '[[11 // 21]]', '[[3 // 2]]', '[[4 // 3]]', {n: 'Cube a³ against sphere (π/6)a³: ratio 6/π = 21/11. Your notes label it "cube / sphere" without saying which shape is inside; this is the sphere-in-cube case.'}],
+],
+};
+const TOPICS = [
+  { id: 'alg',   name: 'Algebra' },
+  { id: 'trig',  name: 'Trigonometry' },
+  { id: 'num',   name: 'Number system' },
+  { id: 'geo',   name: 'Geometry' },
+  { id: 'coord', name: 'Co-ordinate geometry' },
+  { id: 'tsd',   name: 'Time, speed & distance' },
+  { id: 'mens',  name: 'Mensuration' },
+];
+
+/* Clean redraws of the figures in the notes. Each figure is built from computed points so the geometry is true. */
+const FIGS = (() => {
+  const add = (p, q) => [p[0] + q[0], p[1] + q[1]], sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
+  const mul = (p, k) => [p[0] * k, p[1] * k], len = p => Math.hypot(p[0], p[1]);
+  const unit = p => mul(p, 1 / len(p)), lerp = (p, q, t) => add(p, mul(sub(q, p), t));
+  const dist = (p, q) => len(sub(p, q)), mid = (p, q) => lerp(p, q, 0.5);
+  const pc = (c, r, deg) => [c[0] + r * Math.cos(deg * Math.PI / 180), c[1] - r * Math.sin(deg * Math.PI / 180)];
+  const foot = (p, a, b) => { const d = sub(b, a); const t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]); return add(a, mul(d, t)); };
+  const meet = (p1, d1, p2, d2) => { const den = d1[0] * d2[1] - d1[1] * d2[0]; const t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den; return add(p1, mul(d1, t)); };
+  const meetL = (a, b, c, d) => meet(a, sub(b, a), c, sub(d, c));
+  const circHits = (o, dir, c, r) => { const u = unit(dir), f = sub(o, c); const b = f[0] * u[0] + f[1] * u[1], cc = f[0] * f[0] + f[1] * f[1] - r * r; const s = Math.sqrt(b * b - cc); return [add(o, mul(u, -b - s)), add(o, mul(u, -b + s))]; };
+  const f1 = n => Math.round(n * 10) / 10;
+
+  function make(build) {
+    const els = [], pts = [];
+    const see = p => { pts.push(p); return p; };
+    const g = {
+      line(p, q, cls = '') { see(p); see(q); els.push(`<line class="${cls || 'l'}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`); },
+      poly(ps, cls = '') { ps.forEach(see); els.push(`<polygon class="${cls || 'l'}" points="${ps.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}"/>`); },
+      circle(c, r, cls = '') { see([c[0] - r, c[1] - r]); see([c[0] + r, c[1] + r]); els.push(`<circle class="${cls || 'l'}" cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1(r)}"/>`); },
+      path(d, cls) { els.push(`<path class="${cls}" d="${d}"/>`); },
+      dot(p) { see(p); els.push(`<circle class="dot" cx="${f1(p[0])}" cy="${f1(p[1])}" r="2.6"/>`); },
+      // label: offset given as [dx, dy] in px
+      text(p, t, off = [0, 0], cls = 't') { const q = add(p, off); see(add(q, [-7, -8])); see(add(q, [7, 8])); els.push(`<text class="${cls}" x="${f1(q[0])}" y="${f1(q[1])}">${t}</text>`); },
+      // label placed away from a centre point
+      tag(p, t, from, d = 11) { g.text(p, t, mul(unit(sub(p, from)), d)); },
+      ra(v, p, q, s = 7) { const u = mul(unit(sub(p, v)), s), w = mul(unit(sub(q, v)), s); els.push(`<polyline class="l thin" points="${[add(v, u), add(add(v, u), w), add(v, w)].map(z => f1(z[0]) + ',' + f1(z[1])).join(' ')}"/>`); },
+      // angle arc at v from direction p to direction q (short way), optional label
+      arc(v, p, q, r = 14, label = '', cls = 'mark') {
+        const a1 = Math.atan2(p[1] - v[1], p[0] - v[0]), a2 = Math.atan2(q[1] - v[1], q[0] - v[0]);
+        let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        const s = [v[0] + r * Math.cos(a1), v[1] + r * Math.sin(a1)], e = [v[0] + r * Math.cos(a1 + d), v[1] + r * Math.sin(a1 + d)];
+        els.push(`<path class="${cls}" d="M${f1(s[0])},${f1(s[1])} A${r},${r} 0 0 ${d > 0 ? 1 : 0} ${f1(e[0])},${f1(e[1])}"/>`);
+        if (label) { const m = a1 + d / 2; g.text([v[0] + (r + 9) * Math.cos(m), v[1] + (r + 9) * Math.sin(m)], label, [0, 0], 't sm'); }
+      },
+    };
+    build(g);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs) - 6, y0 = Math.min(...ys) - 6, w = Math.max(...xs) - x0 + 6, h = Math.max(...ys) - y0 + 6;
+    return `<svg class="fig" viewBox="${f1(x0)} ${f1(y0)} ${f1(w)} ${f1(h)}" role="img">${els.join('')}</svg>`;
+  }
+  const tri = (g, A, B, C, names = 'ABC') => {
+    g.poly([A, B, C]); const G = mul(add(add(A, B), C), 1 / 3);
+    [A, B, C].forEach((p, i) => g.tag(p, names[i], G));
+    return G;
+  };
+
+  const F = {};
+  F.stewart = make(g => {
+    const A = [110, 10], B = [10, 140], C = [230, 140], D = [95, 140];
+    tri(g, A, B, C); g.line(A, D); g.text(D, 'D', [0, 13]);
+    g.text(mid(A, B), 'a', [-10, -2], 't it'); g.text(mid(A, C), 'b', [10, -2], 't it');
+    g.text(lerp(A, D, 0.55), 'x', [-9, 0], 't it'); g.text(mid(B, D), 'm', [0, 13], 't it'); g.text(mid(D, C), 'n', [0, 13], 't it');
+  });
+  const bis = (A, B, C) => lerp(B, C, dist(A, B) / (dist(A, B) + dist(A, C)));
+  F.bisector = make(g => {
+    const A = [80, 10], B = [10, 140], C = [230, 140], D = bis(A, B, C);
+    tri(g, A, B, C); g.line(A, D); g.text(D, 'D', [0, 13]);
+    g.arc(A, B, D, 18); g.arc(A, D, C, 22);
+  });
+  F.extbisector = make(g => {
+    const A = [160, 50], B = [10, 150], C = [150, 150];
+    const c = dist(A, B), b = dist(A, C), D = mul(sub(mul(C, c), mul(B, b)), 1 / (c - b));
+    tri(g, A, B, C); g.line(C, D, 'l dash'); g.line(A, D); g.text(D, 'D', [0, 13]);
+    const P = add(A, mul(unit(sub(A, B)), 60)); g.line(A, P, 'l dash');
+    g.arc(A, P, D, 16); g.arc(A, D, C, 20);
+  });
+  F.incentre = make(g => {
+    const A = [100, 10], B = [10, 150], C = [220, 150];
+    const a = dist(B, C), b = dist(C, A), c = dist(A, B), s = (a + b + c) / 2;
+    const I = mul(add(add(mul(A, a), mul(B, b)), mul(C, c)), 1 / (a + b + c));
+    const area = Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])) / 2;
+    g.circle(I, area / s, 'l thin'); tri(g, A, B, C);
+    const D = bis(A, B, C); g.line(A, D, 'l dash'); g.text(D, 'D', [0, 13]);
+    g.line(B, I); g.line(C, I); g.dot(I); g.text(I, 'I', [0, -11]);
+    g.arc(I, B, C, 11);
+  });
+  F.excentre = make(g => {
+    const A = [80, 10], B = [20, 90], C = [150, 90];
+    const a = dist(B, C), b = dist(C, A), c = dist(A, B);
+    const E = mul(add(add(mul(A, -a), mul(B, b)), mul(C, c)), 1 / (-a + b + c));
+    tri(g, A, B, C);
+    g.line(B, add(B, mul(unit(sub(B, A)), 55)), 'l dash'); g.line(C, add(C, mul(unit(sub(C, A)), 55)), 'l dash');
+    g.line(B, E); g.line(C, E); g.dot(E); g.text(E, 'E', [0, 13]);
+    g.arc(E, B, C, 14);
+  });
+  F.circumcentre = make(g => {
+    const O = [110, 90], R = 80, A = pc(O, R, 100), B = pc(O, R, 215), C = pc(O, R, 325);
+    g.circle(O, R, 'l thin'); tri(g, A, B, C); g.line(O, B); g.line(O, C); g.dot(O); g.text(O, 'O', [0, -11]);
+    g.arc(O, B, C, 12); g.arc(A, B, C, 16);
+  });
+  F.orthocentre = make(g => {
+    const A = [90, 10], B = [10, 150], C = [220, 150];
+    const D = foot(A, B, C), E = foot(B, C, A), Fp = foot(C, A, B), H = meetL(A, D, B, E);
+    tri(g, A, B, C); g.line(A, D, 'l dash'); g.line(B, E, 'l dash'); g.line(C, Fp, 'l dash');
+    g.ra(D, A, C); g.ra(E, B, A); g.ra(Fp, C, B);
+    g.text(D, 'D', [0, 13]); g.tag(E, 'E', H); g.tag(Fp, 'F', H);
+    g.dot(H); g.text(H, 'O', [9, 9]);
+  });
+  F.centroid = make(g => {
+    const A = [100, 10], B = [10, 150], C = [220, 150];
+    const D = mid(B, C), E = mid(C, A), Fp = mid(A, B), G = mul(add(add(A, B), C), 1 / 3);
+    tri(g, A, B, C); g.line(A, D, 'l dash'); g.line(B, E, 'l dash'); g.line(C, Fp, 'l dash');
+    g.text(D, 'D', [0, 13]); g.tag(E, 'E', G); g.tag(Fp, 'F', G); g.dot(G); g.text(G, 'G', [11, -3]);
+  });
+  F.rtcentroid = make(g => {
+    const B = [20, 150], A = [20, 20], C = [200, 150], D = mid(A, C), O = mul(add(add(A, B), C), 1 / 3);
+    tri(g, A, B, C); g.ra(B, A, C); g.line(B, D, 'l dash'); g.dot(D); g.tag(D, 'D', B, 12); g.dot(O); g.text(O, 'O', [10, 8]);
+  });
+  F.ead1 = make(g => {
+    const O = [110, 95], R = 85, A = pc(O, R, 112), B = pc(O, R, 205), C = pc(O, R, 335), D = pc(O, R, 292), E = foot(A, B, C);
+    g.circle(O, R, 'l thin'); tri(g, A, B, C); g.line(A, E); g.ra(E, A, C); g.line(A, D, 'l dash');
+    g.tag(D, 'D', O); g.text(E, 'E', [-2, 13]); g.dot(O); g.text(O, 'O', [10, 0]);
+    g.arc(A, E, D, 22, '', 'mark fillm');
+  });
+  F.ead2 = make(g => {
+    const A = [80, 10], B = [10, 150], C = [230, 150], E = foot(A, B, C), D = bis(A, B, C);
+    tri(g, A, B, C); g.line(A, E); g.ra(E, A, C); g.line(A, D, 'l dash');
+    g.text(E, 'E', [0, 13]); g.text(D, 'D', [0, 13]); g.arc(A, E, D, 26, '', 'mark fillm');
+  });
+  F.bdc = make(g => {
+    const A = [70, 20], B = [10, 140], C = [130, 140], X = [250, 140];
+    const dB = add(unit(sub(A, B)), unit(sub(C, B))), dC = add(unit(sub(A, C)), unit(sub(X, C)));
+    const D = meet(B, dB, C, dC);
+    tri(g, A, B, C); g.line(C, X, 'l dash'); g.line(B, D); g.line(C, D); g.text(D, 'D', [8, -6]);
+    g.arc(B, C, D, 30); g.arc(B, D, A, 34); g.arc(C, A, D, 16); g.arc(C, D, X, 20); g.arc(A, B, C, 14);
+  });
+  F.rtalt = make(g => {
+    const B = [20, 150], A = [20, 20], C = [220, 150], D = foot(B, A, C);
+    tri(g, A, B, C); g.ra(B, A, C); g.line(B, D); g.ra(D, B, C); g.tag(D, 'D', B, 12);
+  });
+  F.rtincircle = make(g => {
+    const B = [20, 150], A = [20, 20], C = [200, 150];
+    const r = (dist(A, B) + dist(B, C) - dist(A, C)) / 2, I = [B[0] + r, B[1] - r], D = foot(I, A, C);
+    g.circle(I, r, 'l thin'); tri(g, A, B, C); g.ra(B, A, C); g.dot(D); g.tag(D, 'D', I, 12);
+  });
+  F.medperp = make(g => {
+    const B = [20, 170], C = [140, 170], A = [80, -10], E = mid(A, C), Fp = mid(A, B), G = mul(add(add(A, B), C), 1 / 3);
+    tri(g, A, B, C); g.line(B, E); g.line(C, Fp); g.ra(G, E, Fp, 8);
+    g.text(E, 'E', [11, 0]); g.text(Fp, 'F', [-11, 0]);
+  });
+  F.rtmedperp = make(g => {
+    const B = [20, 150], A = [20, 50], C = [20 + 141.4, 150], D = mid(B, C), E = mid(A, C), P = meetL(A, D, B, E);
+    tri(g, A, B, C); g.ra(B, A, C); g.line(A, D); g.line(B, E); g.ra(P, D, E, 7);
+    g.text(D, 'D', [0, 13]); g.text(E, 'E', [10, -6]);
+  });
+  F.edac = make(g => {
+    const B = [20, 150], A = [20, 20], C = [220, 150], E = [20, 85], D = [95, 150];
+    tri(g, A, B, C); g.ra(B, A, C); g.line(A, D); g.line(E, C); g.line(E, D);
+    g.text(E, 'E', [-11, 0]); g.text(D, 'D', [0, 13]);
+  });
+  F.absd = make(g => {
+    const B = [30, 150], A = [30, 40], C = [230, 150], D = [30 + 110 * 110 / 200, 150];
+    tri(g, A, B, C); g.ra(B, A, C); g.line(A, D); g.text(D, 'D', [0, 13]);
+    g.arc(A, B, D, 22, '', 'mark fillm'); g.arc(C, A, B, 26, '', 'mark fillm');
+  });
+  F.rtmedian = make(g => {
+    const B = [20, 150], A = [20, 30], C = [200, 150], D = mid(A, C);
+    tri(g, A, B, C); g.ra(B, A, C); g.line(B, D); g.tag(D, 'D', B, 12);
+  });
+  F.poles1 = make(g => {
+    const P1 = [20, 150], T1 = [20, 40], P2 = [200, 150], T2 = [200, 80], X = meetL(T1, P2, T2, P1), Y = [X[0], 150];
+    g.line([5, 150], [215, 150]); g.line(P1, T1, 'l thick'); g.line(P2, T2, 'l thick');
+    g.line(T1, P2, 'l thin'); g.line(T2, P1, 'l thin'); g.line(X, Y, 'l dash');
+    g.text(mid(P1, T1), 'a', [-10, 0], 't it'); g.text(mid(P2, T2), 'c', [10, 0], 't it'); g.text(mid(X, Y), 'b', [9, 0], 't it');
+  });
+  F.poles2 = make(g => {
+    const a = 120, c = 48, b = Math.sqrt(a * c);
+    const P1 = [20, 150], T1 = [20, 150 - a], P2 = [20 + b, 150], T2 = [20 + b, 150 - c], X = meetL(T1, P2, T2, P1);
+    g.line([8, 150], [32 + b, 150]); g.line(P1, T1, 'l thick'); g.line(P2, T2, 'l thick');
+    g.line(T1, P2, 'l thin'); g.line(T2, P1, 'l thin'); g.ra(X, P2, T2, 7);
+    g.text(mid(P1, T1), 'a', [-10, 0], 't it'); g.text(mid(P2, T2), 'c', [10, 0], 't it'); g.text(mid(P1, P2), 'b', [0, 13], 't it');
+  });
+  F.eqpoint = make(g => {
+    const B = [10, 170], C = [210, 170], A = [110, 170 - 173.2], P = [92, 108];
+    tri(g, A, B, C); g.dot(P); g.text(P, 'P', [-4, 11]);
+    [[B, C, 'P₁'], [C, A, 'P₂'], [A, B, 'P₃']].forEach(([u, v, t]) => { const q = foot(P, u, v); g.line(P, q, 'l dash'); g.ra(q, P, v, 6); g.text(mid(P, q), t, mul(unit(sub(v, u)), 12), 't sm'); });
+  });
+  F.rectpt = make(g => {
+    const A = [20, 150], B = [220, 150], C = [220, 30], D = [20, 30], O = [92, 98];
+    g.poly([A, B, C, D]); [A, B, C, D].forEach(p => g.line(O, p, 'l thin'));
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([p, t]) => g.tag(p, t, [120, 90], 12));
+    g.dot(O); g.text(O, 'O', [0, -10]);
+    const cen = (p, q) => mul(add(add(p, q), O), 1 / 3);
+    g.text(cen(D, C), 'A1', [0, 0], 't sm'); g.text(cen(A, D), 'A2', [0, 0], 't sm'); g.text(cen(A, B), 'A3', [0, 0], 't sm'); g.text(cen(B, C), 'A4', [0, 0], 't sm');
+  });
+  const trapPts = () => ({ A: [10, 140], B: [230, 140], C: [170, 40], D: [60, 40] });
+  const quadLabels = (g, P, ctr) => Object.entries(P).forEach(([k, p]) => g.tag(p, k, ctr, 11));
+  F.trap = make(g => {
+    const P = trapPts(), O = meetL(P.A, P.C, P.B, P.D);
+    g.poly([P.A, P.B, P.C, P.D]); g.line(P.A, P.C); g.line(P.B, P.D); quadLabels(g, P, [120, 90]);
+    g.dot(O); g.text(O, 'O', [0, 12]);
+    const h = [60, 140]; g.line(P.D, h, 'l dash'); g.ra(h, P.D, P.B, 6); g.text(mid(P.D, h), 'h', [-8, 6], 't it');
+    g.text(mid(P.A, P.B), 'a', [0, 13], 't it'); g.text(mid(P.D, P.C), 'b', [0, -10], 't it');
+  });
+  F.trapef = make(g => {
+    const P = trapPts(), E = mid(P.A, P.D), Fp = mid(P.B, P.C), G = mid(P.A, P.C), H = mid(P.B, P.D);
+    g.poly([P.A, P.B, P.C, P.D]); g.line(P.A, P.C, 'l dash'); g.line(P.B, P.D, 'l dash'); quadLabels(g, P, [120, 90]);
+    g.line(E, Fp); g.text(E, 'E', [-10, 0]); g.text(Fp, 'F', [10, 0]);
+    g.dot(G); g.dot(H); g.text(G, 'G', [-6, 11], 't sm'); g.text(H, 'H', [6, 11], 't sm');
+  });
+  F.trapm = make(g => {
+    const P = trapPts(), M = mid(P.B, P.C);
+    g.poly([P.A, M, P.D], 'shade'); g.poly([P.A, P.B, P.C, P.D]); g.line(P.A, M); g.line(P.D, M); quadLabels(g, P, [120, 90]);
+    g.dot(M); g.text(M, 'M', [11, 0]);
+  });
+  F.trapbis = make(g => {
+    const A = [10, 140], B = [230, 140], C = [180, 40], D = [50, 40];
+    const O = meet(A, add(unit(sub(B, A)), unit(sub(D, A))), B, add(unit(sub(A, B)), unit(sub(C, B))));
+    g.poly([A, B, C, D]); quadLabels(g, { A, B, C, D }, [120, 90]); g.line(A, O); g.line(B, O); g.dot(O); g.text(O, 'O', [0, -10]);
+    g.arc(A, B, O, 20); g.arc(A, O, D, 24); g.arc(B, O, A, 20); g.arc(B, C, O, 24);
+  });
+  F.dart = make(g => {
+    const A = [150, 20], B = [10, 90], C = [150, 160], O = [110, 90];
+    g.poly([A, B, C, O]); g.text(A, 'A', [8, -6]); g.text(B, 'B', [-10, 0]); g.text(C, 'C', [8, 6]); g.text(O, 'O', [-11, 0]);
+    g.arc(A, B, O, 24, 'x'); g.arc(C, O, B, 24, 'y'); g.arc(B, A, C, 26, 'z'); g.arc(O, A, C, 12, '', 'mark fillm');
+  });
+  F.cyclic = make(g => {
+    const c = [110, 95], R = 80, A = pc(c, R, 220), B = pc(c, R, 320), C = pc(c, R, 40), D = pc(c, R, 135), O = meetL(A, C, B, D);
+    g.circle(c, R, 'l thin'); g.poly([A, B, C, D]); g.line(A, C); g.line(B, D);
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([p, t]) => g.tag(p, t, c, 11));
+    g.text(mid(O, C), 'm', [-8, -8], 't it'); g.text(mid(O, A), 'n', [-8, -8], 't it'); g.dot(O);
+  });
+  F.tangq = make(g => {
+    const c = [115, 95], r = 55, ts = [250, 335, 55, 160];
+    const vtx = ts.map((t, i) => { const u = ts[(i + 1) % 4]; let d = u - t; if (d < 0) d += 360; return pc(c, r / Math.cos(d / 2 * Math.PI / 180), t + d / 2); });
+    g.circle(c, r, 'l thin'); g.poly(vtx); vtx.forEach(v => g.line(c, v, 'l thin'));
+    ['B', 'C', 'D', 'A'].forEach((n, i) => g.tag(vtx[i], n, c, 11));
+    g.arc(c, vtx[3], vtx[0], 13, 'x'); g.arc(c, vtx[1], vtx[2], 13, 'y');
+  });
+  F.chords = make(g => {
+    const c = [110, 90], R = 75, A = pc(c, R, 150), B = pc(c, R, 315), C = pc(c, R, 210), D = pc(c, R, 30), O = meetL(A, B, C, D);
+    g.circle(c, R, 'l thin'); g.line(A, B); g.line(C, D);
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([p, t]) => g.tag(p, t, c, 11)); g.dot(O); g.text(O, 'O', [0, -11]);
+  });
+  F.secants = make(g => {
+    const c = [90, 90], R = 70, O = [235, 80];
+    const [B, A] = circHits(O, sub(pc(c, R, 150), O), c, R), [D, C] = circHits(O, sub(pc(c, R, 220), O), c, R);
+    g.circle(c, R, 'l thin'); g.line(O, A); g.line(O, C);
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([p, t]) => g.tag(p, t, c, 11)); g.dot(O); g.text(O, 'O', [10, 0]);
+  });
+  F.tansec = make(g => {
+    const c = [90, 90], R = 70, O = [235, 70];
+    const [B, A] = circHits(O, sub(pc(c, R, 160), O), c, R);
+    const dO = dist(O, c), ang = Math.atan2(-(O[1] - c[1]), O[0] - c[0]) * 180 / Math.PI, th = Math.acos(R / dO) * 180 / Math.PI;
+    const C = pc(c, R, ang - th);
+    g.circle(c, R, 'l thin'); g.line(O, A); g.line(O, C); g.ra(C, c, O, 6); g.line(c, C, 'l dash');
+    [[A, 'A'], [B, 'B'], [C, 'C']].forEach(([p, t]) => g.tag(p, t, c, 11)); g.dot(O); g.text(O, 'O', [10, 0]);
+  });
+  F.cycext = make(g => {
+    const c = [110, 90], R = 75, W = pc(c, R, 145), X = pc(c, R, 60), Y = pc(c, R, 320), Z = pc(c, R, 215);
+    const E = add(Y, mul(unit(sub(Y, Z)), 55));
+    g.circle(c, R, 'l thin'); g.poly([W, X, Y, Z]); g.line(Y, E, 'l dash');
+    g.arc(W, X, Z, 16, '', 'mark fillm'); g.arc(Y, X, E, 16, '', 'mark fillm');
+  });
+  F.altseg = make(g => {
+    const c = [110, 80], R = 70, T = pc(c, R, 270), Rr = pc(c, R, 25), S = pc(c, R, 150);
+    g.circle(c, R, 'l thin'); g.line([5, T[1]], [215, T[1]]); g.text([5, T[1]], 'P', [0, 13]); g.text([215, T[1]], 'T', [0, 13]);
+    g.line(T, Rr); g.line(S, T); g.line(S, Rr);
+    g.arc(T, [215, T[1]], Rr, 22, '', 'mark fillm'); g.arc(S, T, Rr, 20, '', 'mark fillm');
+  });
+  F.perpchords = make(g => {
+    const c = [110, 90], R = 75, yE = 105, xE = 85;
+    const hx = Math.sqrt(R * R - (yE - c[1]) ** 2), hy = Math.sqrt(R * R - (xE - c[0]) ** 2);
+    const C = [c[0] - hx, yE], D = [c[0] + hx, yE], A = [xE, c[1] - hy], B = [xE, c[1] + hy], E = [xE, yE];
+    g.circle(c, R, 'l thin'); g.line(A, B); g.line(C, D); g.ra(E, A, D, 7);
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([p, t]) => g.tag(p, t, c, 11)); g.text(E, 'E', [-9, 10], 't sm');
+    g.text(mid(A, E), 'a', [8, 0], 't it'); g.text(mid(E, B), 'b', [8, 0], 't it'); g.text(mid(C, E), 'c', [0, -9], 't it'); g.text(mid(E, D), 'd', [0, -9], 't it');
+  });
+  F.twosec = make(g => {
+    const c = [100, 200], R = 50, P = pc(c, R, 210), Q = pc(c, R, 95), Rr = pc(c, R, 35), S = pc(c, R, 345);
+    const D = meetL(P, Q, S, Rr), E = meetL(Q, Rr, P, S);
+    g.circle(c, R, 'l thin'); g.line(P, D); g.line(S, D); g.line(Q, E); g.line(P, E);
+    g.text(D, 'D', [0, -10]); g.text(E, 'E', [10, 0]);
+    g.arc(D, P, S, 18, '', 'mark fillm'); g.arc(E, P, Q, 26, '', 'mark fillm'); g.arc(P, S, Q, 14, 'F');
+  });
+  F.lens = make(g => {
+    const r = 60, c1 = [80, 75], c2 = [140, 75], h = Math.sqrt(r * r - 30 * 30), T = [110, 75 - h], B = [110, 75 + h];
+    g.path(`M${f1(T[0])},${f1(T[1])} A${r},${r} 0 0 1 ${f1(B[0])},${f1(B[1])} A${r},${r} 0 0 1 ${f1(T[0])},${f1(T[1])} Z`, 'shade');
+    g.circle(c1, r); g.circle(c2, r); g.dot(c1); g.dot(c2); g.line(c1, c2, 'l dash'); g.text(mid(c1, [110, 75]), 'r', [0, -8], 't it');
+  });
+  F.threecirc = make(g => {
+    const r = 50, A = [60, 60], B = [160, 60], C = [110, 60 + 86.6], t1 = mid(A, B), t2 = mid(B, C), t3 = mid(C, A);
+    g.path(`M${f1(t1[0])},${f1(t1[1])} A${r},${r} 0 0 0 ${f1(t2[0])},${f1(t2[1])} A${r},${r} 0 0 0 ${f1(t3[0])},${f1(t3[1])} A${r},${r} 0 0 0 ${f1(t1[0])},${f1(t1[1])} Z`, 'shade');
+    [A, B, C].forEach(p => { g.circle(p, r); g.dot(p); }); g.poly([A, B, C], 'l dash');
+    g.text(lerp(A, t1, 0.5), 'r', [0, -8], 't it');
+  });
+  return F;
+})();
+
+/* ---------- Equations: connects the formula bank to the shared app ---------- */
+const { load, save } = SSC;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/* Markup to HTML. Text is escaped first; only these fixed tags are added. */
+function mx(s) {
+  let h = esc(s), prev;
+  do {
+    prev = h;
+    h = h.replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>').replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>');
+    h = h.replace(/([√∛])\{([^{}]*)\}/g, '<span class="rt">$1<span>$2</span></span>');
+    h = h.replace(/\[\[(?!\[)((?:(?!\[\[|\]\]).)*?)\s\/\/\s((?:(?!\[\[|\]\]).)*?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+  } while (h !== prev);
+  return h;
+}
+const plain = s => String(s).replace(/\[\[|\]\]/g, '').replace(/ \/\/ /g, '/').replace(/[{}^_]/g, '');
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const shuffle = SSC.shuffle;
+const topicName = id => (TOPICS.find(t => t.id === id) || { name: id }).name;
+
+/* ---------- question store ---------- */
+const CFG_KEY = 'ssc-formula-cfg-v1';
+function normCfg(c) {
+  c = c && typeof c === 'object' ? c : {};
+  c.deleted = Array.isArray(c.deleted) ? c.deleted : [];
+  c.edits = c.edits && typeof c.edits === 'object' ? c.edits : {};
+  c.custom = Array.isArray(c.custom) ? c.custom : [];
+  c.off = Array.isArray(c.off) ? c.off : [];
+  return c;
+}
+let CFG = normCfg(load(CFG_KEY, null));
+const saveCfg = () => save(CFG_KEY, CFG);
+const BUILTIN = [];
+(() => {
+  const seen = new Set();
+  for (const t of TOPICS) for (const row of BANK[t.id]) {
+    const [q, a, w1, w2, w3, x] = row; let id = t.id + ':' + hash(q);
+    while (seen.has(id)) id += 'x';
+    seen.add(id);
+    BUILTIN.push({ id, t: t.id, q, a, w: [w1, w2, w3], n: (x && x.n) || '', d: (x && x.d) || '' });
+  }
+})();
+function allItems(includeDeleted) {
+  const del = new Set(CFG.deleted), out = [];
+  for (const b of BUILTIN) {
+    if (!includeDeleted && del.has(b.id)) continue;
+    const e = CFG.edits[b.id];
+    out.push(e ? Object.assign({}, b, e, { id: b.id, t: b.t, d: b.d, edited: true }) : b);
+  }
+  for (const c of CFG.custom) { if (!includeDeleted && del.has(c.id)) continue; out.push(Object.assign({ n: '', d: '', mine: true }, c)); }
+  return out;
+}
+let ITEMS = allItems(false);
+const refresh = () => { ITEMS = allItems(false); };
+
+/* ---------- View answers ---------- */
+let OPEN = null, REVMSG = '';
+const field = (id, label, val, area) => `<label for="${id}">${label}</label>` + (area ? `<textarea id="${id}">${esc(val)}</textarea>` : `<input id="${id}" type="text" autocomplete="off" value="${esc(val)}">`);
+function formHtml(it, isNew) {
+  return `<div class="form" data-form="${isNew ? 'new' : esc(it.id)}">
+    ${field('fQ', 'Question', it.q, true)}
+    ${field('fA', 'Correct answer', it.a)}
+    ${field('fW1', 'Wrong option 1', it.w[0])}${field('fW2', 'Wrong option 2', it.w[1])}${field('fW3', 'Wrong option 3', it.w[2])}
+    ${field('fN', 'Note shown after answering (optional)', it.n || '')}
+    <label>Preview</label><div class="preview m" id="fPrev"></div>
+    <div class="row"><button class="btn small" type="button" data-act="${isNew ? 'add' : 'save'}">${isNew ? 'Add question' : 'Save'}</button>
+    ${isNew ? '' : '<button class="btn small" type="button" data-act="cancel">Cancel</button>'}
+    ${!isNew && it.edited ? '<button class="btn small" type="button" data-act="reset">Back to original</button>' : ''}
+    <span class="msg grow" id="fMsg" role="status"></span></div>
+    <p class="note">Maths shorthand: [[a + b // 2]] for a fraction, √{b² − 4ac} for a root, x^{2n} for a power, a_{n} for a subscript.</p>
+  </div>`;
+}
+function renderTopic(id, edit) {
+  const all = allItems(true).filter(i => i.t === id), del = new Set(CFG.deleted);
+  const rows = all.filter(it => edit || !del.has(it.id)).map(it => {
+    const gone = del.has(it.id);
+    if (edit && OPEN === it.id) return `<div class="qrow">${formHtml(it, false)}</div>`;
+    const tags = [it.mine ? 'your question' : '', it.edited ? 'edited' : '', it.d ? 'has a figure' : ''].filter(Boolean).join(' · ');
+    const acts = edit ? `<div class="row">${gone ? `<button class="x restore" type="button" data-res="${esc(it.id)}">Restore</button>` :
+      `<button class="btn small" type="button" data-edit="${esc(it.id)}">Edit</button><button class="x" type="button" data-del="${esc(it.id)}" aria-label="Delete this question">×</button>`}</div>` : '';
+    return `<div class="qrow${gone ? ' gone' : ''}"><span class="q m">${mx(it.q)}</span><span class="ans m">${mx(it.a)}</span>${edit ? `<span class="tag m">Wrong: ${it.w.map(mx).join(' · ')}</span>` : ''}${tags ? `<span class="tag">${tags}</span>` : ''}${acts}</div>`;
+  }).join('');
+  let html = `<p class="note" style="margin:0 0 10px">${all.filter(i => !del.has(i.id)).length} questions.${edit ? ' Deleted ones stay greyed out here so you can restore them.' : ' Press Edit to change, delete or add questions.'}</p><div class="qlist">${rows}</div>`;
+  if (edit && OPEN !== 'new') html += `<div class="row" style="margin-top:14px"><button class="btn small" type="button" data-act="opennew">Add a question to ${esc(topicName(id))}</button><span class="msg good">${esc(REVMSG)}</span></div>`;
+  if (edit && OPEN === 'new') html += `<div class="addform"><h2>Add a question</h2>${formHtml({ q: '', a: '', w: ['', '', ''], n: '' }, true)}</div>`;
+  return html;
+}
+function afterTopicRender() { if (OPEN) { updPreview(); const q = $('fQ'); if (q) q.focus(); } }
+function readForm() { const v = k => $(k).value.trim(); return { q: v('fQ'), a: v('fA'), w: [v('fW1'), v('fW2'), v('fW3')], n: v('fN') }; }
+function checkForm(f) {
+  if (!f.q || !f.a || f.w.some(x => !x)) return 'Fill in the question, the answer and all three wrong options.';
+  const set = new Set([f.a].concat(f.w).map(s => s.replace(/\s+/g, ' ')));
+  if (set.size < 4) return 'The four options must all be different.';
+  return '';
+}
+function updPreview() {
+  if (!$('fPrev')) return;
+  const f = readForm();
+  $('fPrev').innerHTML = (f.q ? mx(f.q) : '<span class="muted">Question</span>') + '<br><b class="m" style="color:var(--good)">' + (f.a ? mx(f.a) : '') + '</b>' +
+    (f.w.some(Boolean) ? '<br><span class="muted m">' + f.w.filter(Boolean).map(mx).join(' · ') + '</span>' : '');
+}
+function topicEvent(type, e, REV, api) {
+  if (type === 'input') { updPreview(); return; }
+  if (type !== 'click') return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del) CFG.deleted.push(b.dataset.del);
+  else if (b.dataset.res) CFG.deleted = CFG.deleted.filter(k => k !== b.dataset.res);
+  else if (b.dataset.edit) { OPEN = b.dataset.edit; REVMSG = ''; api.rerender(); return; }
+  else if (b.dataset.act === 'opennew') { OPEN = 'new'; REVMSG = ''; api.rerender(); return; }
+  else if (b.dataset.act === 'cancel') { OPEN = null; api.rerender(); return; }
+  else if (b.dataset.act === 'reset') { delete CFG.edits[OPEN]; OPEN = null; }
+  else if (b.dataset.act === 'save' || b.dataset.act === 'add') {
+    const f = readForm(), err = checkForm(f);
+    if (err) { $('fMsg').textContent = err; $('fMsg').className = 'msg bad grow'; return; }
+    if (b.dataset.act === 'add') { CFG.custom.push(Object.assign({ id: 'my:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: REV }, f)); REVMSG = 'Added.'; }
+    else if (OPEN.startsWith('my:')) { const c = CFG.custom.find(x => x.id === OPEN); if (c) Object.assign(c, f); }
+    else CFG.edits[OPEN] = f;
+    OPEN = null;
+  } else return;
+  refresh(); api.changed();
+}
+
+/* ---------- the question on screen ---------- */
+let CUR = null;
+function present(item, ctx, el) {
+  const it = item.it;
+  item.opts = shuffle([{ s: it.a, ok: true }].concat(it.w.map(s => ({ s, ok: false }))));
+  CUR = item;
+  const fig = it.d && FIGS[it.d];
+  el.innerHTML = (fig ? `<div class="figwrap">${fig}</div>` : '') + `<div class="prompt m">${mx(it.q)}</div>` +
+    `<div class="opts" id="opts">${item.opts.map((o, i) => `<button type="button" class="opt m" data-i="${i}"><span class="k">${'ABCD'[i]}</span><span>${mx(o.s)}</span></button>`).join('')}</div>`;
+}
+function choose(i) {
+  if (!CUR || !SSC_APP.ctx.active()) return;
+  const o = CUR.opts[i], btns = Array.from(document.querySelectorAll('#opts .opt')), ctx = SSC_APP.ctx;
+  if (!o) return;
+  if (o.ok) {
+    btns.forEach((b, j) => { b.disabled = true; b.classList.remove('peek'); if (CUR.opts[j].ok) b.classList.add('ok'); else if (!b.classList.contains('bad')) b.classList.add('fade'); });
+    const note = CUR.it.n ? mx(CUR.it.n) : '';
+    ctx.feedback('Right.', 'good');
+    ctx.correct({ note, hold: !!note });
+  } else {
+    btns[i].disabled = true; btns[i].classList.add('bad');
+    ctx.wrong('Not quite. Try again; this question will come back later.');
+  }
+}
+
+const A = {
+  id: 'eq', title: 'SSC Formula Recall', tagline: 'Pick the right formula. Every question, every day, in a new order.',
+  topics: TOPICS,
+  get cfg() { return CFG; }, saveCfg,
+  setCfg(c) { CFG = normCfg(Object.assign({ deleted: [], edits: {}, custom: [], off: [] }, c)); saveCfg(); refresh(); },
+  keys: { hist: 'ssc-formula-sessions-v1' }, backupId: 'ssc-formula-recall',
+  repeatOnWrong: true,
+  rulesExtra: 'Pick an option to answer; a wrong pick keeps the question open until you find the right one.',
+  keysNote: 'Keys: 1–4 or A–D to answer, Enter for the next question.',
+  counts() { const c = {}; TOPICS.forEach(t => { c[t.id] = 0; }); ITEMS.forEach(i => { c[i.t] = (c[i.t] || 0) + 1; }); return c; },
+  build: sel => ITEMS.filter(i => sel.includes(i.t)).map(it => ({ key: it.id, cat: it.t, it, mistakes: 0, skips: 0, revealed: false, time: 0 })),
+  present,
+  reveal(item) { const b = document.querySelectorAll('#opts .opt'); b.forEach((x, j) => { if (item.opts[j].ok) x.classList.add('peek'); }); return 'The right option is outlined. Pick it to continue.'; },
+  describe: item => ({ q: mx(item.it.q), a: mx(item.it.a) }),
+  renderTopic, afterTopicRender, topicEvent, onEditToggle() { OPEN = null; REVMSG = ''; },
+  import: {
+    pasteWhat: 'formulas', placeholder: 'e.g. Area of a regular octagon = 2(1 + √2)a²',
+    noteWhat: 'The AI reads your files and writes one multiple-choice question per formula.',
+    prompt(topic, text, nImg) {
+      const existing = ITEMS.map(i => '- ' + plain(i.q) + ' → ' + plain(i.a)).join('\n');
+      return `You are helping a student prepare for the SSC exam (Indian government recruitment, quantitative aptitude). ${nImg ? `The ${nImg} attached image(s) are photos or scans of her handwritten formula notes. ` : ''}${text ? 'Her notes as text are below. ' : ''}
+Turn every distinct formula, identity, rule or standard result in the notes into ONE multiple-choice recall question.
+
+Rules:
+- "q": the question, e.g. "(a + b)³ = ?" or "If a + b + c = 0, then a³ + b³ + c³ = ?". If the result depends on a figure, state the setup in words.
+- "a": the correct answer. Use the mathematically correct, standard form. If the notes contain a mistake, still give the correct form and say in "n" what the notes had.
+- "w": exactly 3 wrong options. Make them near-misses a student could confuse (sign flipped, wrong factor or power, sin/cos swapped, numerator and denominator swapped, a related but different formula). Each must be definitely false and different from the others. No "none of these".
+- "n": "" or one short sentence (a condition, or a correction of the notes).
+- "t": ${topic === 'auto' ? 'one of alg (algebra), trig (trigonometry), num (number system, averages, statistics, alligation), geo (geometry, circles, polygons), coord (co-ordinate geometry), tsd (time, speed, distance), mens (mensuration)' : `"${topic}"`}.
+- Write maths with this plain-text shorthand: [[top // bottom]] for a fraction (spaces around //), √{...} for a square root, x^{...} for a power, a_{...} for a subscript. Unicode ² ³ ⁿ θ π × − ± ≠ ≤ ∠ △ are fine.
+- Skip anything you cannot read clearly instead of guessing. Skip formulas already covered by the list of existing questions at the end.
+- Keep each option under 90 characters.
+
+Reply with only a JSON array: [{"t": "...", "q": "...", "a": "...", "w": ["...", "...", "..."], "n": ""}]
+${text ? '\nNotes as text:\n' + text.slice(0, 60000) + '\n' : ''}
+Existing questions (do not repeat these):
+${existing}`;
+    },
+    parse(r, topic) {
+      if (!r || typeof r.q !== 'string' || typeof r.a !== 'string' || !Array.isArray(r.w)) return null;
+      const w = r.w.map(x => String(x).trim()).filter(Boolean).slice(0, 3);
+      const d = { cat: topic !== 'auto' ? topic : (TOPICS.some(t => t.id === r.t) ? r.t : 'alg'), q: r.q.trim().slice(0, 400), a: r.a.trim().slice(0, 200), w, n: typeof r.n === 'string' ? r.n.trim().slice(0, 300) : '' };
+      return w.length === 3 && !checkForm(d) ? d : null;
+    },
+    known: () => ITEMS.map(i => plain(i.q).toLowerCase().replace(/\s+/g, '')),
+    key: d => plain(d.q).toLowerCase().replace(/\s+/g, ''),
+    draftHtml: d => `<span class="m">${mx(d.q)}</span><span class="m" style="color:var(--good);font-weight:500">${mx(d.a)}</span><span class="w m">Wrong: ${d.w.map(mx).join(' · ')}</span>${d.n ? `<span class="w m">Note: ${mx(d.n)}</span>` : ''}`,
+    add(keep) { keep.forEach(d => CFG.custom.push({ id: 'my:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: d.cat, q: d.q, a: d.a, w: d.w, n: d.n })); refresh(); }
+  }
+};
+const SSC_APP = SSC.create(A);
+$('qbody').addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) choose(+b.dataset.i); });
+document.addEventListener('keydown', e => {
+  if ($('run').classList.contains('hidden') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target && /^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(), map = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 };
+  if (k in map && SSC_APP.ctx.active()) { e.preventDefault(); choose(map[k]); }
+  else if (k === 'enter' && !$('nextBtn').classList.contains('hidden') && document.activeElement !== $('nextBtn')) { e.preventDefault(); $('nextBtn').click(); }
+});
+</script>
+</body>
+</html>

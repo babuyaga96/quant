@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SSC Speed Calc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="shared.js"></script>
+<script>
+/*CORE_START*/
+const PI = 22 / 7;
+const CATS = [
+  { id: 'sq', name: 'Squares',       note: '15 to 121, no tens' },
+  { id: 'cu', name: 'Cubes',         note: '11 to 36, no tens' },
+  { id: 'rt', name: 'Square roots',  note: '2 decimals' },
+  { id: 'py', name: 'Triplets',      note: 'two blanks, hyp < 100' },
+  { id: 'tb', name: 'Tables',        note: '12 to 29, ×3 to ×19' },
+  { id: 'fr', name: 'Fractions',     note: 'k/n as %' },
+  { id: 'cr', name: 'Circles',       note: 'r with π = 22/7' },
+  { id: 'ci', name: 'Compound int.', note: '2, 3, 4 years' }
+];
+const rnd = (x, d) => Math.round((x + Number.EPSILON) * Math.pow(10, d)) / Math.pow(10, d);
+const fmt = x => String(rnd(x, 6));
+const trunc2 = x => Math.floor(x * 100 + 1e-9) / 100;
+
+function num(s) {
+  s = String(s).trim().replace(/%$/, '').trim();
+  if (!/^(\d+(\.\d+)?|\.\d+)$/.test(s)) return null;
+  return parseFloat(s);
+}
+function mkField(label, answers, tol, disp) {
+  const list = [].concat(answers);
+  return {
+    label,
+    ok: s => { const n = num(s); return n !== null && list.some(a => Math.abs(n - a) <= tol); },
+    answer: disp !== undefined ? disp : list.map(fmt).join(' or ')
+  };
+}
+function mkItem(cat, rev, prompt, hint, fields) {
+  return { cat, rev, prompt, hint, fields, mistakes: 0, skips: 0, revealed: false, time: 0 };
+}
+function ciPct(rate, years) {
+  if (rate === 5 && years === 4) return 21.55;           // value you asked for
+  return rnd((Math.pow(1 + rate / 100, years) - 1) * 100, 6);
+}
+function ciTol(rate, years) { return (rate === 5 && years === 4) ? 0.001 : 1e-6; }
+
+function primitiveTriplets(limit) {
+  const out = [];
+  for (let m = 2; m * m < limit; m++) {
+    for (let n = 1; n < m; n++) {
+      if ((m - n) % 2 === 1 && gcd(m, n) === 1) {
+        const c = m * m + n * n;
+        if (c < limit) {
+          const a = m * m - n * n, b = 2 * m * n;
+          out.push([Math.min(a, b), Math.max(a, b), c]);
+        }
+      }
+    }
+  }
+  return out.sort((x, y) => x[2] - y[2] || x[0] - y[0]);
+}
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+/* ---- question sets ---- */
+const notTen = n => n % 10 !== 0;
+const sqNums = () => { const a = []; for (let n = 15; n <= 121; n++) if (notTen(n)) a.push(n); return a; };
+const cuNums = () => { const a = []; for (let n = 11; n <= 36; n++) if (notTen(n)) a.push(n); return a; };
+const RT_NUMS = [2, 3, 5, 6, 7, 8, 10];
+const TB_TABLES = []; for (let t = 12; t <= 29; t++) if (![15, 20, 25].includes(t)) TB_TABLES.push(t);
+const TB_MULTS = []; for (let m = 3; m <= 19; m++) if (m !== 10) TB_MULTS.push(m);
+/* When both numbers are tables and the swapped pair is also in the set, keep one order only (13 × 17, not also 17 × 13). */
+function tbPairs() {
+  const out = [];
+  for (const t of TB_TABLES) for (const m of TB_MULTS) { if (TB_TABLES.includes(m) && TB_MULTS.includes(t) && m < t) continue; out.push([t, m]); }
+  return out;
+}
+const FR_DEN = [6, 7, 9, 11, 12, 15, 16];
+function frPairs() {
+  const out = [];
+  for (const n of FR_DEN) for (let k = 1; k < n; k++) if (gcd(k, n) === 1) out.push([k, n]);
+  return out;
+}
+const frAccept = (k, n) => { const v = 100 * k / n; return Array.from(new Set([rnd(v, 2), trunc2(v)])); };
+const TRIPLET_ROLE = ['Smaller side', 'Larger side', 'Hypotenuse'];
+
+/* cfg: { deleted: [keys], custom: [{id,cat,q,a}], modes: { cat: 'forward'|'mixed'|'reverse'|'both' } } */
+function buildAll(rng, cfg) {
+  rng = rng || Math.random;
+  cfg = cfg || {};
+  const del = new Set(cfg.deleted || []);
+  const modes = cfg.modes || {};
+  const items = [];
+  // F and R build the forward and reverse version of one question
+  const emit = (cat, key, F, R) => {
+    if (del.has(key)) return;
+    const m = modes[cat] || 'mixed';
+    const makers = m === 'forward' ? [F] : m === 'reverse' ? [R] : m === 'both' ? [F, R] : [rng() < 0.5 ? R : F];
+    for (const make of makers) { const it = make(); it.key = key; items.push(it); }
+  };
+
+  for (const n of sqNums()) {
+    const s = n * n;
+    emit('sq', 'sq:' + n,
+      () => mkItem('sq', false, `${n}² = ?`, '', [mkField('Answer', s, 1e-6)]),
+      () => mkItem('sq', true, `√${s} = ?`, '', [mkField('Answer', n, 1e-6)]));
+  }
+  for (const n of cuNums()) {
+    const c = n * n * n;
+    emit('cu', 'cu:' + n,
+      () => mkItem('cu', false, `${n}³ = ?`, '', [mkField('Answer', c, 1e-6)]),
+      () => mkItem('cu', true, `∛${c} = ?`, '', [mkField('Answer', n, 1e-6)]));
+  }
+  for (const n of RT_NUMS) {
+    const v = rnd(Math.sqrt(n), 2);
+    emit('rt', 'rt:' + n,
+      () => mkItem('rt', false, `√${n} = ?`, 'Up to 2 decimal places', [mkField('Answer', v, 1e-6, v.toFixed(2))]),
+      () => mkItem('rt', true, `√? = ${v.toFixed(2)}`, 'Which whole number n? (√n rounded to 2 decimals)', [mkField('n', n, 1e-6)]));
+  }
+  /* Triplets: one number shown, two blanks. A hypotenuse shared by two triplets (65, 85) is never the
+     shown number, so every question has exactly one answer. Direction settings do not apply here. */
+  const trips = primitiveTriplets(100);
+  const hypCount = {}; trips.forEach(t => { hypCount[t[2]] = (hypCount[t[2]] || 0) + 1; });
+  for (const t of trips) {
+    const key = `py:${t[0]}-${t[1]}-${t[2]}`;
+    if (del.has(key)) continue;
+    const allowed = [0, 1, 2].filter(g => g < 2 || hypCount[t[2]] === 1);
+    const g = allowed[Math.floor(rng() * allowed.length)];
+    const blanks = [0, 1, 2].filter(x => x !== g);
+    const it = mkItem('py', false, t.map((v, i) => (i === g ? String(v) : '?')).join(', '),
+      'Smaller side, larger side, hypotenuse. Fill both blanks.',
+      blanks.map(b => mkField(TRIPLET_ROLE[b], t[b], 1e-6)));
+    it.key = key; items.push(it);
+  }
+  for (const [t, m] of tbPairs()) {
+    const p = t * m;
+    emit('tb', `tb:${t}x${m}`,
+      () => mkItem('tb', false, `${t} × ${m} = ?`, '', [mkField('Answer', p, 1e-6)]),
+      () => (rng() < 0.5
+        ? mkItem('tb', true, `${p} ÷ ${t} = ?`, '', [mkField('Answer', m, 1e-6)])
+        : mkItem('tb', true, `${p} ÷ ${m} = ?`, '', [mkField('Answer', t, 1e-6)])));
+  }
+  for (const [k, n] of frPairs()) {
+    const v = 100 * k / n, accept = frAccept(k, n);
+    const disp = accept.map(a => a.toFixed(2)).join(' or ');
+    emit('fr', `fr:${k}/${n}`,
+      () => mkItem('fr', false, `${k}/${n} = ? %`, 'Up to 2 decimal places', [mkField('Percent', accept, 1e-6, disp)]),
+      () => mkItem('fr', true, `${rnd(v, 2).toFixed(2)}% = ?/?`, 'Lowest terms: numerator, then denominator',
+        [mkField('Numerator', k, 1e-6), mkField('Denominator', n, 1e-6)]));
+  }
+  for (const r of [3.5, 7, 10.5, 14, 21, 28]) {
+    const C = 2 * PI * r, A = PI * r * r;
+    emit('cr', 'cr:' + fmt(r),
+      () => mkItem('cr', false, `r = ${fmt(r)}`, 'Circumference and area, π = 22/7',
+        [mkField('Circumference', rnd(C, 6), 1e-6), mkField('Area', rnd(A, 6), 1e-6)]),
+      () => (rng() < 0.5
+        ? mkItem('cr', true, `Circumference = ${fmt(C)}`, 'Find the radius, π = 22/7', [mkField('Radius', r, 1e-6)])
+        : mkItem('cr', true, `Area = ${fmt(A)}`, 'Find the radius, π = 22/7', [mkField('Radius', r, 1e-6)])));
+  }
+  const pairs = [];
+  for (const r of [5, 6, 8, 10, 12, 15, 20]) { pairs.push([r, 2]); pairs.push([r, 3]); }
+  for (const r of [5, 10, 20]) pairs.push([r, 4]);
+  for (const [r, y] of pairs) {
+    const ci = ciPct(r, y);
+    emit('ci', `ci:${r}x${y}`,
+      () => mkItem('ci', false, `${y} years at ${r}%`, 'Compound interest as % of principal, compounded yearly', [mkField('CI %', ci, ciTol(r, y), fmt(ci))]),
+      () => mkItem('ci', true, `CI = ${fmt(ci)}% in ${y} years`, 'Compounded yearly. Find the rate % per annum', [mkField('Rate %', r, 1e-6)]));
+  }
+  // questions the user added: asked exactly as typed, answer must match the number
+  for (const c of (cfg.custom || [])) {
+    const it = mkItem(c.cat, false, c.q, 'Your question', [mkField('Answer', c.a, 1e-6)]);
+    it.key = 'custom:' + c.id;
+    items.push(it);
+  }
+  return items;
+}
+/* Everything with its answer, for the revise view. Same numbers and keys the quiz uses. */
+function reviseData(id) {
+  if (id === 'sq') return { kind: 'list', items: sqNums().map(n => [`${n}²`, String(n * n), 'sq:' + n]) };
+  if (id === 'cu') return { kind: 'list', items: cuNums().map(n => [`${n}³`, String(n * n * n), 'cu:' + n]) };
+  if (id === 'rt') return { kind: 'list', items: RT_NUMS.map(n => [`√${n}`, rnd(Math.sqrt(n), 2).toFixed(2), 'rt:' + n]) };
+  if (id === 'fr') return { kind: 'list', items: frPairs().map(([k, n]) => [`${k}/${n}`, rnd(100 * k / n, 2).toFixed(2) + '%', `fr:${k}/${n}`]) };
+  if (id === 'py') return { kind: 'table', head: ['Smaller', 'Larger', 'Hypotenuse'], rows: primitiveTriplets(100).map(t => ({ key: `py:${t[0]}-${t[1]}-${t[2]}`, cells: t.map(String) })) };
+  if (id === 'tb') {
+    const byT = {};
+    for (const [t, m] of tbPairs()) (byT[t] = byT[t] || []).push([`${t} × ${m}`, String(t * m), `tb:${t}x${m}`]);
+    return { kind: 'groups', groups: TB_TABLES.map(t => ({ title: `Table of ${t}`, items: byT[t] || [] })) };
+  }
+  if (id === 'cr') {
+    return { kind: 'table', head: ['Radius', 'Circumference', 'Area'], rows: [3.5, 7, 10.5, 14, 21, 28].map(r => ({ key: 'cr:' + fmt(r), cells: [fmt(r), fmt(rnd(2 * PI * r, 6)), fmt(rnd(PI * r * r, 6))] })) };
+  }
+  if (id === 'ci') {
+    const groups = [5, 6, 8, 10, 12, 15, 20].map(r => ({
+      title: `${r}% a year`,
+      items: [2, 3, 4].filter(y => y < 4 || [5, 10, 20].includes(r)).map(y => [`${y} years`, fmt(ciPct(r, y)) + '%', `ci:${r}x${y}`])
+    }));
+    return { kind: 'groups', groups };
+  }
+  return { kind: 'list', items: [] };
+}
+function shuffle(arr, rng) {
+  rng = rng || Math.random;
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+/*CORE_END*/
+/* ---------- Calculation: connects the question generators above to the shared app ---------- */
+const { esc, load, save, $ } = SSC;
+const CFG_KEY = 'ssc-calc-questions-v1';
+function normCfg(c) {
+  c = c && typeof c === 'object' ? c : {};
+  c.deleted = Array.isArray(c.deleted) ? c.deleted : [];
+  c.custom = Array.isArray(c.custom) ? c.custom : [];
+  c.off = Array.isArray(c.off) ? c.off : [];
+  c.modes = c.modes && typeof c.modes === 'object' ? c.modes : {};
+  if (Array.isArray(c.noReverse)) c.noReverse.forEach(id => { c.modes[id] = 'forward'; });   // older setting
+  delete c.noReverse;
+  c.deleted = c.deleted.map(k => (/^fr:\d+$/.test(k) ? 'fr:1/' + k.slice(3) : k));         // older fraction keys
+  return c;
+}
+let CFG = normCfg(load(CFG_KEY, null));
+const saveCfg = () => save(CFG_KEY, CFG);
+const MODE_NAME = { forward: 'forward only', mixed: 'mixed', reverse: 'reverse only', both: 'both' };
+let msg = '';           // small message in the View answers page
+let cur = null;         // question on screen: { it, solved: [] }
+const nrm = s => String(s).toLowerCase().replace(/\s+/g, '');
+
+function renderTopic(id, edit) {
+  const c = CATS.find(x => x.id === id), del = new Set(CFG.deleted), d = reviseData(id);
+  const mode = CFG.modes[id] || 'mixed';
+  const visible = key => edit || !del.has(key);
+  const btn = key => del.has(key)
+    ? `<button type="button" class="x restore" data-res="${key}">Restore</button>`
+    : `<button type="button" class="x" data-del="${key}" aria-label="Delete this question">×</button>`;
+  const qa = (cls, [q, a, key]) => visible(key) ? `<div class="${cls}${del.has(key) ? ' gone' : ''}"><span>${q}</span><b>${a}</b>${edit ? btn(key) : ''}</div>` : '';
+  let html = '';
+  if (d.kind === 'list') html = '<div class="qagrid">' + d.items.map(it => qa('qa', it)).join('') + '</div>';
+  else if (d.kind === 'groups') html = '<div class="groups">' + d.groups.map(g => {
+    const lines = g.items.map(it => qa('line', it)).join('');
+    return lines ? `<div class="group"><h3>${g.title}</h3>${lines}</div>` : '';
+  }).join('') + '</div>';
+  else html = '<div class="scroll"><table class="hist"><tr>' + d.head.map((h, i) => `<th class="${i ? 'num' : ''}">${h}</th>`).join('') + (edit ? '<th></th>' : '') + '</tr>' +
+    d.rows.filter(r => visible(r.key)).map(r => `<tr class="${del.has(r.key) ? 'gone' : ''}">` + r.cells.map((v, i) => `<td class="${i ? 'num' : ''}">${v}</td>`).join('') + (edit ? `<td class="num">${btn(r.key)}</td>` : '') + '</tr>').join('') + '</table></div>';
+  const notes = {
+    sq: 'Squares of 15 to 121, leaving out 20, 30 … 120.', cu: 'Cubes of 11 to 36, leaving out 20 and 30.',
+    rt: 'Rounded to 2 decimal places. √4 and √9 are left out.',
+    tb: 'Tables 12 to 29 without 15, 20 and 25, times 3 to 19 without 10. A pair of two tables, such as 13 and 17, is listed once.',
+    fr: 'Fractions in lowest terms only. Rounded to 2 decimals; the quiz also accepts the cut-off form, such as 16.66 for 1/6.',
+    cr: 'π = 22/7.', ci: 'Compound interest as a % of the principal, compounded yearly. 4-year values for 5%, 10% and 20% only.',
+    py: 'Primitive triplets with hypotenuse under 100. In the quiz one number is shown and you fill the other two.'
+  };
+  const mine = CFG.custom.filter(x => x.cat === id);
+  if (mine.length) html += '<h2 style="margin-top:18px">Your questions</h2><div class="qagrid">' + mine.map(x =>
+    `<div class="qa"><span>${esc(x.q)}</span><b>${fmt(x.a)}</b>${edit ? `<button type="button" class="x" data-delc="${x.id}" aria-label="Delete your question">×</button>` : ''}</div>`).join('') + '</div>';
+  let top = '';
+  if (id === 'py') top = '<p class="note" style="margin:0 0 10px">Triplets always show one number and ask for the other two, so the direction setting does not apply here.</p>';
+  else if (edit) {
+    const opts = [['forward', 'Forward only', 'Always asked the usual way'], ['mixed', 'Mixed', 'Each question once, direction chosen at random'],
+      ['reverse', 'Reverse only', 'Always asked in reverse'], ['both', 'Both', 'Each question twice, forward and reverse']];
+    top = '<fieldset class="modes"><legend>Question direction for this topic</legend>' + opts.map(([v, t, dsc]) =>
+      `<label class="mode"><input type="radio" name="revMode" value="${v}" ${v === mode ? 'checked' : ''}><span><b>${t}</b><br><i>${dsc}</i></span></label>`).join('') + '</fieldset>';
+  } else top = `<p class="note" style="margin:0 0 10px">Question direction for this topic: <b>${MODE_NAME[mode]}</b>. Change it under Edit.</p>`;
+  if (edit) html += `<div class="addform form"><h2>Add a question</h2>
+      <label for="addQ">Question, exactly as you want to see it</label>
+      <input id="addQ" type="text" maxlength="80" autocomplete="off" placeholder="e.g. 112² = ?">
+      <label for="addA">Answer (a number)</label>
+      <input id="addA" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 12544">
+      <div class="row"><button type="button" class="btn small" id="addBtn">Add question</button><span class="msg grow" id="addMsg" role="status">${esc(msg)}</span></div>
+    </div>
+    <p class="note">Deleted questions stay greyed out here so you can restore them. Your own questions are checked against the exact number you enter.</p>`;
+  return top + html + (notes[id] ? `<p class="note">${notes[id]}</p>` : '');
+}
+function topicEvent(type, e, id, api) {
+  if (type === 'click') {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.del) CFG.deleted.push(t.dataset.del);
+    else if (t.dataset.res) CFG.deleted = CFG.deleted.filter(k => k !== t.dataset.res);
+    else if (t.dataset.delc) CFG.custom = CFG.custom.filter(x => x.id !== t.dataset.delc);
+    else if (t.id === 'addBtn') {
+      const q = $('addQ').value.trim(), a = num($('addA').value);
+      if (!q) { $('addMsg').textContent = 'Type the question first.'; return; }
+      if (a === null) { $('addMsg').textContent = 'The answer must be a number such as 12544 or 2.45.'; return; }
+      CFG.custom.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), cat: id, q, a });
+      msg = 'Added.'; api.changed(); $('addQ').focus(); return;
+    } else return;
+    msg = ''; api.changed();
+  } else if (type === 'change' && e.target.name === 'revMode') {
+    if (e.target.value === 'mixed') delete CFG.modes[id]; else CFG.modes[id] = e.target.value;
+    api.changed();
+  } else if (type === 'keydown' && e.key === 'Enter' && (e.target.id === 'addQ' || e.target.id === 'addA')) { e.preventDefault(); $('addBtn').click(); }
+}
+
+/* ---- the question on screen ---- */
+function present(it, ctx, el) {
+  cur = { it, solved: it.fields.map(() => false) };
+  el.innerHTML = `<div class="prompt big">${esc(it.prompt)}</div><div class="hint">${esc(it.hint || '')}</div>
+    <div class="fields">${it.fields.map((f, i) => `<div class="field"><label for="f${i}">${esc(f.label)}</label>
+    <input id="f${i}" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>`).join('')}</div>`;
+  const first = $('f0'); if (first) first.focus();
+}
+function onInput(e) {
+  const inp = e.target.closest('input'); if (!inp || !cur || !SSC_APP.ctx.active()) return;
+  const i = +inp.id.slice(1); if (cur.solved[i]) return;
+  inp.classList.remove('bad');
+  if (cur.it.fields[i].ok(inp.value)) {
+    cur.solved[i] = true; inp.readOnly = true; inp.classList.add('ok');
+    const nxt = cur.solved.findIndex(v => !v);
+    if (nxt === -1) SSC_APP.ctx.correct(); else $('f' + nxt).focus();
+  }
+}
+function onEnter(e) {
+  const inp = e.target.closest('input'); if (e.key !== 'Enter' || !inp || !cur || !SSC_APP.ctx.active()) return;
+  e.preventDefault();
+  const i = +inp.id.slice(1); if (cur.solved[i] || !inp.value.trim()) return;
+  SSC_APP.ctx.wrong('Not quite. Try again.');
+  void inp.offsetWidth; inp.classList.add('bad'); inp.select();
+}
+function refocus() { if (!cur) return; const n = cur.solved.findIndex(v => !v); if (n >= 0 && $('f' + n)) $('f' + n).focus(); }
+
+const labelOf = c => (CATS.find(x => x.id === c) || {}).name;
+const IMP_TOPICS = CATS.map(c => `"${c.id}" (${c.name})`).join(', ');
+const A = {
+  id: 'calc', title: 'SSC Speed Calc', tagline: 'Type the answer. A correct answer moves on by itself.',
+  topics: CATS.map(c => ({ id: c.id, name: c.name })),
+  topicNote: id => (CATS.find(c => c.id === id) || {}).note || '',
+  get cfg() { return CFG; }, saveCfg,
+  setCfg(c) { CFG = normCfg(Object.assign({ deleted: [], custom: [], off: [], modes: {} }, c)); saveCfg(); },
+  keys: { hist: 'ssc-calc-sessions-v1' }, backupId: 'ssc-speed-calc',
+  repeatOnWrong: false,
+  rulesExtra: 'In View answers, Edit lets you pick forward, reverse, mixed or both for each topic.',
+  counts() { const c = {}; CATS.forEach(x => { c[x.id] = 0; }); for (const it of buildAll(null, CFG)) c[it.cat]++; return c; },
+  build: sel => buildAll(null, CFG).filter(i => sel.includes(i.cat)),
+  chipExtra: it => (it.rev ? ' · reverse' : ''),
+  present, refocus,
+  reveal(it) { const f = it.fields; refocus(); return 'Answer: ' + f.map(x => (f.length > 1 ? x.label + ': ' : '') + x.answer).join('   ') + '. Type it to continue.'; },
+  describe: it => ({ q: esc(it.prompt), a: esc(it.fields.map(f => f.answer).join(' / ')) }),
+  renderTopic, topicEvent, onEditToggle() { msg = ''; },
+  import: {
+    pasteWhat: 'practice questions', placeholder: 'e.g. 112² = ?   Answer: 12544',
+    noteWhat: 'The AI reads your files and writes one question for each item that has a single numeric answer. Anything without a number as its answer is skipped; formula questions belong in Equations.',
+    prompt(topic, text, nImg) {
+      return `You are helping a student prepare for the SSC exam (Indian government recruitment, quantitative aptitude). ${nImg ? `The ${nImg} attached image(s) are photos or scans of her practice material. ` : ''}${text ? 'Her material as text is below. ' : ''}
+Turn every item that has ONE numeric answer into a speed-calculation question, for example "112² = ?" with answer 12544, or "28% of 650 = ?" with answer 182.
+
+Rules:
+- "q": the question as short plain text ending in "= ?" where natural. Keep the numbers exactly as in the material.
+- "a": the correct answer as a plain number (digits, optional decimal point, no units, no commas, no fractions). Work it out yourself if the material shows only the question, and double-check it. Use π = 22/7 if a circle is involved.
+- Skip items whose answer is not a single number (proofs, formulas, choices, expressions) and anything you cannot read clearly.
+- "t": ${topic === 'auto' ? `the best topic id from: ${IMP_TOPICS}. If none fits, use "sq".` : `"${topic}"`}.
+- Do not repeat the same question twice.
+
+Reply with only a JSON array: [{"t": "...", "q": "...", "a": 12544}]
+${text ? '\nMaterial as text:\n' + text.slice(0, 60000) + '\n' : ''}`;
+    },
+    parse(r, topic) {
+      if (!r || typeof r.q !== 'string' || r.a === undefined || r.a === null) return null;
+      const a = num(String(r.a).replace(/,/g, '')); if (a === null || !r.q.trim()) return null;
+      const cat = topic !== 'auto' ? topic : (CATS.some(c => c.id === r.t) ? r.t : 'sq');
+      return { cat, q: r.q.trim().slice(0, 80), a };
+    },
+    known: () => CFG.custom.map(c => nrm(c.q)),
+    key: d => nrm(d.q),
+    draftHtml: d => `<span class="m">${esc(d.q)}</span><span class="m" style="color:var(--good);font-weight:500">${fmt(d.a)}</span>`,
+    add(keep) { keep.forEach(d => CFG.custom.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), cat: d.cat, q: d.q, a: d.a })); }
+  }
+};
+const SSC_APP = SSC.create(A);
+$('qbody').addEventListener('input', onInput);
+$('qbody').addEventListener('keydown', onEnter);
+</script>
+</body>
+</html>

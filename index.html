@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SSC Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .doors { grid-template-columns: 1fr; } }
+.door { display: flex; flex-direction: column; gap: 10px; justify-content: space-between; min-height: 210px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: inherit; text-decoration: none; }
+.door:hover { border-color: var(--accent); }
+.door:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sym { font-family: var(--font-num); font-size: 34px; font-weight: 500; color: var(--accent); letter-spacing: -0.02em; line-height: 1.1; }
+.door h2 { margin: 0; font-size: 20px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.door p { font-size: 14px; color: var(--muted); }
+.go { font-weight: 600; color: var(--accent); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SSC Practice</h1>
+    <p class="muted">What do you want to practise today?</p>
+  </header>
+
+  <nav class="doors" aria-label="Practice type">
+    <a class="door" href="calculation.html">
+      <div class="sym" aria-hidden="true">15² = 225</div>
+      <div>
+        <h2>Calculation</h2>
+        <p>Squares, cubes, tables, fractions, circles and compound interest. Type the answer against the clock.</p>
+      </div>
+      <span class="go">Start calculation →</span>
+    </a>
+    <a class="door" href="equations.html">
+      <div class="sym" aria-hidden="true">a² − b²</div>
+      <div>
+        <h2>Equations</h2>
+        <p>Pick the right formula for each question, with the geometry figures redrawn.</p>
+      </div>
+      <span class="go">Start equations →</span>
+    </a>
+  </nav>
+
+  <p class="note">Both sides work the same way: pick topics, run a timed session, check the leaderboard, view and edit the questions, and add your own from a photo, PDF or text. Each keeps its own progress in this browser. A session in progress is not saved if you leave it.</p>
+</main>
+</body>
+</html>
